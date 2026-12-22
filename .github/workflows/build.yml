@@ -1,0 +1,25 @@
+name: Build XIVGolf
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+    - name: Download Dalamud
+      run: |
+        Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+        Expand-Archive -Force latest.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
+    - name: Build
+      run: dotnet build --configuration Release
+    - uses: actions/upload-artifact@v4
+      with:
+        name: XIVGolf
+        path: .\XIVGolf\bin\x64\Release\XIVGolf\*
+        if-no-files-found: error

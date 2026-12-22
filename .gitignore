@@ -1,0 +1,9 @@
+.vs/
+obj/
+bin/
+*.user
+release/
+_backups/
+build.yml.new
+# Sounds and pictures that belong to others (see docs/ARCHITECTURE.md, Assets)
+XIVGolf/Assets/

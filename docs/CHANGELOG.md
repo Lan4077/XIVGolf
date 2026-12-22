@@ -1,0 +1,244 @@
+# Changelog
+
+Newest first. Older entries describe the plugin as it was then.
+
+- **0.13.2:** editor: checkpoints have no "at the ball" button either. The source is public, under the MIT License. On-screen messages no longer show your Windows user folder.
+
+- **0.13.1:**
+  - New ball: Visna.
+  - The sounds and ball images live in `XIVGolf/Assets`, so every build (Release too) has them next to the `.dll`.
+  - Editor: *Tee direction* turns the tee box (a number to drag, or the camera button). The box no longer turns to the cup by itself: a new tee faces the way the camera looks, a moved one keeps its direction. Courses from before keep the direction they had. Placing a tee with the mouse shows the box and the way it faces.
+  - *Import* copies the course file into the courses folder, so it's in the list (it used to only start it).
+  - Undo no longer clears the author that was filled in for a new course.
+
+- **0.13.0 (second feedback round):**
+  - Settings: Gameplay keeps only Emotes; shot aids, swing speed and the shot window moved to Debug → Shot. Debug is always a tab: just the checkbox until it's on (no footer checkbox). Audio: "Sounds (clientside)", no .wav note, one Test sounds button (plays the chosen pack).
+  - Course list: Other zones starts folded every time the window opens; a map error goes away after a map opens fine; no "-" without a score; "Import".
+  - Editor: a new course's author is your character; no "..." menu (Save as, Play this course, Courses folder); + and bin footer under the hole list; no red problem box or "N problems": a missing tee or cup shows "! not set" next to it; checkpoints sit between tee and cup; tee and cup have no "at the ball" button. Placing with the mouse shows the collision triangle and numbers only in Debug mode. Without a cup the tee box faces the way the camera looks (with one, the cup).
+  - Clubs: Putter / Driver / Iron / Wedge (P D I W).
+
+- **0.12.1:** course list: "No courses here yet." with a short *New* button on the same line.
+
+- **0.12.0 (simpler UI, after player feedback):**
+  - One shot panel, top to bottom: the club in hand and P / C / M / H, the spin ball (always live: click or drag where the club strikes it; left / right = draw / fade, top / bottom = topspin / backspin, a real change to the flight and the bounce), the power meter, the swing button. Clubs by click only; no custom angles (an old one snaps to the nearest club). The meter always says "yalms".
+  - Hole card, one row: HOLE / PAR / STROKE / DISTANCE / WIND (a small dial under the speed); Scorecard, "..." and x in the footer. No angle readout, no "on line" sound or glow, no Drop button during a game (it's in "..."). Its x, the game window's x and `/golf stop` end the game.
+  - Editor: holes reorder by dragging the row (a gold line shows where it goes; it moves once, on release); no Move up / Move down; no exact X / Y / Z placement.
+  - Banners stay longer; no distance on the hole intro; no first-tee line, no "TAP-IN RANGE", no CARRY / ROLL label by the ball.
+  - Course list: its own narrow, resizable width; rows say zone and holes only; no Refresh (it reloads on opening); folder and map-pin icon buttons.
+  - Tooltips removed, except on icon-only editor buttons, a course's author / description, why a Drop or an editor control is greyed out, and the developer tabs; those left are a few words each.
+  - Listing: "Golf" / "Turn any zone into a golf course. Create and share courses with your friends. Singleplayer only."
+  - Main window: two tabs, Play and Editor, and a cog in the title bar for Settings; no main menu page. The results card has Retry, Courses and Copy result.
+  - Plainer wording; status lines use commas instead of dots.
+  - Text size: the shot panel, hole card, course list and results card fit every size (pictures grow less than the text; the panel and course list never run off the screen).
+
+- **0.11.0 (arcade polish):**
+  - **Slope grid:** while the ball rests within 20 y of the cup, a light grid lies over the ground from behind the ball to past the cup. Dots drift downhill across it: faster and warmer (cream, gold, red) where it's steeper. Ledges and steep ground are left out. Settings → Display → Green → *Slope grid*.
+  - **Lip-outs:** a rolling ball up to 1.8x the capture speed catches the rim instead of running straight over. It leaves at 30–75° (more when it was nearly slow enough), away from the side it passed, with 60% of its speed, and can't drop in on the way out. LIPPED OUT banner. Faster balls still skim over.
+  - **Gimme:** in a round, a ball that stops within 0.4 y of the cup is holed with one more stroke (banner detail *Gimme*). Rules tab (Debug mode): *Gimme distance*, 0 = putt everything out.
+  - **Hole intro:** when a hole starts, a gold arc flies from the tee to the pin and the pin answers with a ring; the banner adds the hole's length (PAR 4 · 135 y).
+  - **Mulligan (practice only):** in an editor test, *Mulligan* takes the last shot back for free (stroke and penalties), once per shot, after the ball stops.
+- **0.10.2:**
+  - **Spin on bounces:** friction works on the slip of the ball's contact point, sliding plus spin. Backspin bites, so a high wedge stops quickly or spins back. Each bounce gives the ball the spin friction leaves it, and that spin carries into the next hop. Physics tab (Debug mode): *Spin on bounces*, where 0 gives the old behaviour (spin lost on impact).
+  - **Corners:** after a hit, the ball is no longer placed inside a wall right behind the surface it hit. In a tight corner it sits halfway between the two.
+  - **Small props:** boxes, cylinders, spheres and planes that report no surface normal now get the exact one from their shape. Other colliders measure it with side rays that try the other side when one falls off an edge.
+  - **Best scores follow their hole:** holes have a stable id, saved in the course file, and per-hole bests are kept by it, so moving or deleting holes, or editing the file by hand, no longer mixes them up. Old bests are moved over once, by hole number. Files from before 0.10.2 give holes ids h1, h2, ... until they're saved.
+- **0.10.1:**
+  - The ball now collides with props: benches, railings, crates and other colliders that don't block the camera. The old query only hit geometry with material bit 0x4000; the new one hits every physical collider and only skips the flying-only ones (invisible walls and roofs, 0x100000 / 0x800000 / 0x1000000).
+  - Settings → Physics (Debug mode): *Ball hits props* switches back to the old collision for comparison. The surface inspector shows the collider's layers and marks props.
+- **0.10.0 (interface rework):**
+  - **Look:** a yardage-book style. Cream text on dark, gold for what's selected (with a pennant notch), amber for what costs strokes, red with a small × for what can't be undone. Paper scorecard with pencil marks on the results card. Our own drawn icons; game fonts at readable sizes; every text passes 4.5:1 contrast and every button is at least 24 px tall.
+  - **Shot window:** pad ticks in yalms for your club, a gold pin tick, carry marks on the arrow, a verdict after each shot ("41 y long · 3 y right") and a ghost of the last shot; label left settings with presets.
+  - **World:** arrow height capped; labels never overlap (they stack with leader lines and fade with distance); edge arrows avoid windows; a ring marks the new lie after a penalty; carry ring (Arcade).
+  - **Feedback:** one reaction ladder (input / shot / good / score / rare): a picture and a sound for every banner event, the biggest effects only for rare ones, every banner skipped by your next input. New built-in sounds: a clap for good shots, a pencil as the score goes on the card, a quiet tick when the aim comes on line. Wording in a caddie's voice: PURE STRIKE, GOOD SHOT!, TAP-IN RANGE, IN THE WATER, ROUND COMPLETE, Personal best, "+1 · dropping at your last lie".
+  - **Game window:** a one-line strip while you play, with the scorecard on demand and a *...* menu (one width) for Undo, Drop, Restart and Quit. Leaving a finished game ends it.
+  - **Menus:** one gold main action; course cards; an empty state that points to the editor.
+  - **Course editor:** two panes, top strip with Test always in reach, undo / redo, delete without confirmation (Undo note instead), checks box, exact-spot popups, mouse placing with a ghost and right-click cancel, wind compass dial, drag to reorder holes.
+  - **Settings:** Accessibility tab (text size, reduced effects, click-click swing), reset per tab, thumbnails and samples next to visual options, reasons on every greyed-out control. The slider handle is slim so its value stays readable.
+  - Removed: the colour-blind colour sets (shapes and text already carry every state), the stitched window edge.
+  - Shot window, after comparing with Everybody's Golf / Clap Hanz Golf and Mario Golf: Super Rush: the club buttons take the full width (no separate arc preview); the power pad shows the club's full-power carry at the top ("MAX 139 y"); a custom angle is written on the slider, away from its handle; Drop stays grey until you reach for it; distances in whole yalms (one decimal under 10 y).
+  - The game window sizes itself to its content away from the ball and after the round.
+  - **Floating shot HUD** (Settings → Gameplay → Shot window → Look: *Floating*, the default; *Panel* keeps the old window). Instead of one window, three separate pieces you drag wherever you like (each remembers its place), fading in as you walk up to the ball:
+    - **Hole card** (top left): HOLE / PAR / STROKE, the pin distance with its direction on one line, the wind as a round dial on the right (up = blowing where you aim) with its speed, and the close "x" (hides all pieces; Esc too).
+    - **Meter**: a slim pill, power filling it from the bottom (green → yellow → red), the yalm ruler down its left side (full power on top), the pin's flag on its right (Arcade), a gold notch at the last shot's power. A round swing button at its foot makes the shot in one hold: HOLD / POWER → LET GO / TO HIT (with clicks: click, click). Spin is set before the shot, as most golf games do it: the club badge has a spin chip (a small ball and STRAIGHT / DRAW 30% / FADE 30%); click it and a big ball opens beside the badge: click or drag where the club strikes it (left of centre = draw, right = fade, 5% steps, a sticky centre so straight is easy), the mouse wheel steps 5%, Straight resets. The spin picked shows under the swing button, the aim guide curves with it, and after each shot it's back to straight. Settings → Swing speed → Spin: *Set before the shot* (default) or *Timed sweep* (the old second hold; the panel look always uses it). The meter itself is just a picture, so dragging it moves the HUD. The after-shot summary (CARRY / ROLL / FADE) sits beside it.
+    - **Club badge**: the club in hand large ("MID 30°", gold), P / C / M / H tabs, the mouse wheel to change club, the fine-angle slider while the mouse is on it. A custom angle shows the angle in gold.
+    - Nothing turns see-through while the ball flies. The HUD keeps its size through a shot's steps.
+    - Rounder plates (the card and the club badge 18 px corners, the badge face concentric), a soft shadow, and the plates are no longer cut flat by their window's edge; rounder buttons on the pieces.
+  - A complete round shows only the results card: the game window with "Round complete" no longer appears. RETRY plays again, Main menu ends the round and opens the menu, and under them, quieter: Another course (ends the round, opens the course list) and Copy result (a one-line result for chat). The X (or Esc) ends the round and leaves nothing on screen.
+  - PURE STRIKE with the spin picker: letting go within 3% of the power that carries the pin (flat, no wind; whether or not the pin tick is shown). Setting a spin gives the quiet input tick. The Arcade carry ring follows the power while it's held. The power bar's round foot no longer shows a seam.
+    - The hole card widens to fit its text (long numbers, strong wind, larger text sizes), so nothing runs under the wind dial or past its edge.
+  - Course editor: the "Tee" label was drawn twice, the copy hidden under the tee buttons.
+  - Tests: the preview harness (kept in _backups/xivgolf-preview-harness.tar.gz) runs `tools/run-tests.sh`: behaviour tests (every HUD piece drags, aimed spin hits where pressed, clicks mode, timed sweep, a tap doesn't lock power, nothing see-through in flight, the card away from the ball and its x, the HUD keeps its size) and layout checks (text cut by its window, running past its edge, covered by a shape or overlapping other text, windows off screen) over the HUD and menu scenarios at 1x and 1.5x scale, 1.3x text and 15% wider fonts.
+    - During a game the hole card replaces the game strip, also away from the ball (then it shows how far your ball is and the pin from it), with its Scorecard and "..." buttons (and Drop) in a quiet footer. Its "x" puts it away until your next shot.
+
+- **0.9.3 (cleanup, no gameplay or HUD changes):**
+  - Code split into smaller files: Plugin (+ Plugin.Commands, ConfigMigrator), ShotWindow (Header/Angle/Pad/Hold/Text partials + ShotInput state machine), Overlay (Ball/Course/Primitives/Picking partials).
+  - One flight model (Physics/FlightModel) shared by the ball and the trajectory preview; physics_sim.py synced with Ball.cs.
+  - Ball events are raised after the physics step, outside the lock. Course end notifies the plugin through an event instead of calling the shot window.
+  - Shared palette (Windows/Palette.cs) and UI helpers (Ui.Px, Ui.DrawCloseCross, Ui.Wrap180/360, Ui.OnLineDegrees); sizes follow Dalamud's UI scale; fewer font pushes and allocations per frame; list clipper in the debug sound browser.
+  - Fixes: a shot that times out in mid-air is lost instead of resting in the air; `/golf reset` is blocked during a game; overlay skips occlusion when the camera can't be read; minimap logs once and skips markers if the game's minimap layout changes; safer sound fade-out.
+  - Config migrations are an ordered list (ConfigMigrator); CI restores with `--locked-mode`.
+- **0.9.2:**
+  - Water detection: 0x7400 (ground group 0x7000 + 0x400) is ground, not water; other water tags unchanged.
+  - The shot window closes when the course is finished (instead of switching to Practice), and stays closed until a new ball / retry / new game or you open it.
+  - Tee vs character: no more rectangles. The mat is drawn as a fine mesh with per-vertex transparency; where it lies behind your body it fades softly (to 20%) inside a body-shaped capsule with a feathered edge; ground in front of your feet stays full. Rim, shadow and peg fade the same way.
+- **0.9.1:** Fixes from testing 0.9.0.
+  - Aim ring, walk-up ring, pin notch and arrow shadow are no longer masked around the character (as in 0.8.11). Only the tee mat and peg react to the character: inside a tight box around the body (feet up) they're drawn at 25% instead of cut out.
+  - Putter follows the angle: 0° (set any way) is the putter, anything above isn't.
+  - The results card can be dragged anywhere (opens centred the first time).
+  - Course editor: leaving it any way (< Menu, closing, switching page) ends a test, removes a ball placed there and closes the shot window; the edited course is drawn only while the editor is open or a game / test is running. "Ball here" opens the shot window again (closable). Rectangle yaw wraps both ways (0 ↔ 360).
+  - Debug → Tools: "Inspect surface under mouse" shows the hit point, normal / slope, material, surface kind and source, flags, effects and distance next to the cursor.
+- **0.9.0:** Real-player feedback.
+  - Putter: the PUTT club is a real putter — full pad = 25% of the normal max speed (setting `PutterPowerScale`), shown as PUTTER; any other club or angle above 0 puts it away. The world arrow's fill mirrors the pad; the minimap prediction uses the effective power.
+  - Tee: no longer drawn over your character (the area above your feet is masked, also for the aim ring, notch and arrow shadow); the corner balls are gone; the tee's look is otherwise unchanged.
+  - Rectangle checkpoints (shape, width, length, facing; "face camera" button) next to circles — detection, world outline and minimap.
+  - Course editor: new courses start with Hole 1; "Ball here" and End test no longer leave an unclosable shot window, End test removes the ball; leaving / closing the editor ends a test.
+  - Shot window: closing it keeps it closed until the next hit or a new lie; drawn close X; the big score badge is removed; far fewer tooltips.
+  - Wind changes per shot (new random wind after each shot and at hole start), not on a timer.
+  - Results card: no screen dim, a close X, only Retry and Main menu.
+  - "Go back" is now "Undo". Fewer, shorter tooltips everywhere; no tooltip on Show on map; course tooltips only add author / description.
+  - Emotes: switching to "Only I see it" no longer plays a queued emote; new installs default to "Only I see it".
+  - Sound tests cycle through all event sounds (and all voice lines) with a caption naming each.
+- **0.8.11:** New plugin punchline and description (plain, player-facing); tags golf, minigame, fun.
+- **0.8.10:** No text on the minimap: the predicted shot's distance label is removed (the curve and landing ring stay).
+- **0.8.9:** Minimap markers (approach ported from MiniMappingway; Visuals → "Show golf markers on the minimap"): the ball (white dot, pulses while moving, pinned to the rim when off the map), the current hole's checkpoints (blue / green with a check / orange return point, with a faint activation circle), the cup as a red flag (a rim bubble pointing at it when off the map), and the predicted shot: a dotted flowing curve to a landing ring with a "123 y" label, simulated with the ball's own flight model (gravity, drag, spin, wind) without collisions. Uses the live / locked power and spin (power gradient colours), or shows the 100% carry with 25 / 50 / 75% ticks before power is chosen; gold when on line; putts show an aim line. Reads the `_NaviMap` addon's position, scale, zoom and rotation (north lock aware); hidden with the game UI, in cutscenes, loading screens and gpose.
+- **0.8.8:** Launch arrow rework — each property shows one thing: direction & tilt = aim & loft, fill colour = power, sideways bend = spin, length fixed (4.5 y). It starts at the ball centre, runs straight along the real launch vector with a small sag (≤10% of the height gained), lies on the terrain below ~2°; tapered 8 → 3 px with a dark outline and a filled arrowhead, fading over the last 20%. Idle it's translucent cream (with a flowing highlight); while power sweeps it fills from the base with the pad's green → red gradient, stays at the locked level with a short flash; during the spin sweep it bends up to 0.5 y (draw left, fade right). Height cue: a soft blurred shadow band on the ground (from ~2°). Drop lines and the thin ground line are gone.
+- **0.8.7:**
+  - Tee readable on pale stone in daylight: every ground mark has a light and a dark part. The teeing ground is a dark green driving-range mat (bluer on grass) with faint mowing stripes, a soft outer shadow and a two-tone border; markers keep their white domes with a dark base ring and stronger shadow; the tee peg is outlined. Plates and labels are drawn after all ground lines (the ring no longer cuts through the tee sign). New Visuals setting: Ground marks contrast (0.5-2x).
+  - Launch arc replaces the dots: a short cream ribbon (4.5-6 y) from the ball, leaving at the loft angle and bending down gently, tapering 8 → 2 px with a dark outline, a highlight flowing outward and an arrowhead; its ground shadow and four faint drop lines show the height (from ~2° loft; at 0° it's a flat ground arrow); during the spin sweep it bends towards draw / fade. Hidden outside address distance and once the ball moves. Notch, tip and shadow pulse gold on line.
+- **0.8.6:** The aim ribbon is replaced by a dotted launch arc rising out of the aim ring: 10-14 round outlined dots on a short stylised curve (4.5 y, 6 y at full power) whose steepness follows the loft (flat on the ground at 0°), flowing outward and shrinking/fading, with a small arrowhead at the end; they pulse gold when on line. No strip, ground shadow or drop lines any more. Ring, pin notch and angle pill unchanged; tee visuals unchanged since 0.8.4.
+- **0.8.5:**
+  - Aim ribbon shows the launch angle: it leaves the ball along the real launch direction, tilted up by the loft (flat shots still hug the terrain), with a faint ground shadow and drop lines under a raised ribbon.
+  - Checkpoint flags wave like the cup flag (each slightly out of step).
+  - Cup capture speed default 2 -> 5 y/s (1 y is about a yard).
+  - HardFloor grips like rough stone: bounce 0.34, friction 0.85, rolling resistance 0.17, softness 0.05 (was 0.40 / 0.70 / 0.12). Existing configs are migrated only if still at the old defaults.
+- **0.8.4:** Final HUD pass.
+  - Course complete: a results card (borderless, centred, screen dimmed behind it) instead of a menu page: COURSE COMPLETE, the stroke count counting up, the score pill and a medal (gold under par, silver at par, bronze a little over); NEW BEST! ribbon or "N off your best"; tiles BEST / TIME m:ss / PENALTIES / LONGEST / HOLES IN ONE; a horizontal scorecard with golf marks (OUT / IN / TOTAL over 9 holes); RETRY (gold, same retry as before), Another course, Main menu, Copy result; rows fade in (a click skips the intro; buttons only work once shown). The game page shows a summary and a Results button. Games now also record the longest shot and the previous best.
+  - Aim guide rework: a ring on the ground around the ball (dashed walk-up ring at address distance with a footsteps icon, shrinking to the aim ring when you're there), a cream ribbon with flowing chevrons that follows the terrain, a red notch pointing at the pin with a small angle pill; notch, ring and chevrons pulse gold when on line (±2°). The long pin line and the world aim label are gone.
+  - Tee rework: a pale rounded teeing ground on the ground (3x2 y, facing the cup), two small matte white markers at its front edge (clamped on-screen size), a tee peg under the ball for the first stroke, a "HOLE 1 · PAR 3 · 26 y" sign when near; it fades out after the first stroke.
+  - Contact shadows under the ball, tee markers, flag base and checkpoint poles. Ground sampling is budgeted (≤16 raycasts per frame, cached).
+  - Shot window: prettier power band (rounded capsule, green → lime → yellow → orange → red, glow, gloss, rising shimmer); pin direction as "← PIN 37°" / "PIN 37° →" or gold "ON LINE"; preset ticks on the angle slider and a faint outline on the nearest preset for custom angles; a faint gold ghost of the last shot on the idle pad.
+- **0.8.3:** Third HUD pass: mini-game look.
+  - Plugin skin: every plugin window pushes its own colours (neutral dark frames and buttons; gold slider grabs, checkmarks, active tabs, selection; grey separators), so the user's Dalamud theme no longer shows through. Rounded frames.
+  - Game fonts: AXIS for body / captions, TrumpGothic for big numbers, never mixed on one line (shared `HudFonts`).
+  - Shot window: scoreboard header (HOLE / PAR / STROKE captions over big numbers, a score pill gold / white / grey); big pin distance with a small caption; wind arrow relative to your aim with km/h and a countdown ring; club buttons PUTT 0° / CHIP 15° / MID 30° / HIGH 50° with a side-view arc and a thin text-less fine slider; the pad is a dark rounded mini-game pad: a charging band while power sweeps, a gold line once locked, a soft straight zone and draw / fade arrows, a glowing sweep line and pulsing crossing dot, POWER / DRAW / FADE / STRAIGHT captions, a hit flash and PERFECT! within ±5% spin; one state-driven button: WALK UP TO THE BALL · N y → HOLD FOR POWER → RELEASE TO SET POWER → HOLD FOR SPIN (gold) → RELEASE TO HIT, with step pips; narrower (300 px). Gameplay unchanged.
+  - Game window: no repeated course line; scorecard with golf marks (circle birdie, double circle eagle, square bogey, double square double bogey+) and a gold current-hole row; clearer disabled-Drop tooltip.
+  - Main menu: a drawn flag and "XIV GOLF" in TrumpGothic; typographic minus where the font has it.
+  - Editor: "at ball" icon is a circle; tooltips on all placement icons (also when disabled); the Exact spot row says it feeds the keyboard buttons.
+  - Settings: skin applied, consistent Test buttons, more gold headings.
+  - Overlay: tee markers are small red / white balls (~0.17 y); pin distance on a dark plate in AXIS; wind strands are short curved wisps at waist height that fade in and out; the flag waves; a landing ring with the carry distance fades out after each first bounce; the trail is coloured by speed.
+- **0.8.2:** Second HUD pass (from the review of 0.8.1).
+  - Colour rule, independent of the Dalamud theme: gold = selected / active, amber = costs strokes (Drop, a penalised Go back), red = destructive only (Delete, Restart, Quit).
+  - Play: one wording everywhere, `Hole 1/1 · Par 3 · E`. While the shot window is open, the game window is a compact, auto-height strip (Drop lives in the shot window then). New Server Info Bar entry `Golf H1 · S2 · E` (click to open the game).
+  - Shot window: no title bar (small x to hide it; drag by the background; kept on screen; first opens bottom-centre); TrumpGothic game font for hole / par / score and pin distance; compact angle row (smaller wedge, name, gold-selected quick buttons, thin slider); hold button highlights the current step with an arrow icon; stays open during flight, faded, with the grid dimmed; Drop is amber with drops left in its tooltip.
+  - Main menu: "Play again: <course> (best +N)" is the primary button (greyed out with "Go to <zone>" when elsewhere); "Choose course..." secondary. Course list: this zone first, "Show on map" for other zones (map flag on hole 1), hover details, "Go to <zone> to play" tooltips; the "Coming soon" block is gone.
+  - Course editor: gold selected hole row; labels on the left (Name / Par on their own rows); one icon group per object for placement (feet / mouse / X-Y-Z / ball); visible pick-mode line with Cancel; saved / opened as Dalamud notifications; gold section headings with a subtle rule.
+  - Settings: top tabs Gameplay / Visuals / Audio / Debug, the debug pages in their own inner tabs; player tabs fit their content's height; gold headings instead of red separators; emote icons in the picker; readable sound names in Debug > Sounds; (?) help on drop rules; tab colours can't confuse hovered with selected.
+  - Overlay: tee markers are squat white / red tee blocks; the checkpoint ring is a thin continuous line that fades with distance; the aim label sits beside the ball, larger, and the arrow outline is stronger; checkpoint labels drop "(not reached)" and get a drawn check mark when reached; the pin distance is shown at the flag; pick-mode hint next to the cursor. The overlay hides with the game UI (Scroll Lock, cutscenes, group pose).
+- **0.8.1:** HUD refinement (from the 0.8.0 HUD review).
+  - Shot window: 3-line header (hole · stroke · par · score vs par; pin distance · side · "level / N y above / below"; wind), fixing "-+0.0y" and "total so far"; drop button moved to the header as a red button (confirmation kept, "stuck?" in its tooltip); angle words putt / chip / mid / high / lob, normal-size quick buttons with the current one highlighted, no duplicate angle text; the hold button shows both steps and keeps a stable ID.
+  - Game window: no duplicate shot details while the shot window is open; default hole names hidden ("Hole 1 of 1"); scorecard shows the live count dimmed (or "-"), under par highlighted, over par dimmed; routine buttons left, Drop / Restart / Quit right in red (confirmations kept); "< Menu" says the game keeps running.
+  - Main menu: sizes itself to its buttons; one big Play button; "Play again: <last course>" and the current zone.
+  - Course editor: plurals and "N y" units; Move up / down / Delete under the hole list, Delete buttons in red and apart; "Description (optional)"; a "Try it" row with Test hole / Play course; "Use camera direction", wind direction greyed out at 0 speed; test/play greyed out in another zone; unsaved marker "file.json *"; (?) help on X/Y/Z, Par, Checkpoints.
+  - Settings: Gameplay / Visuals / Audio tabs (debug tabs follow in Debug mode), Debug mode toggle fixed at the bottom; emote rows read event → emote → Test; "Spin / Power sweep time (s)"; plugin-text-only sliders hidden for game text; dependent options indented and greyed out; volumes in %; sound pack Test button; one widget width; (?) help markers. Debug: Max launch speed under Flight, rule counts as number boxes, sound browser Use / +Mix disabled until a pick, Reset surface physics on its own row, HardFloor colour.
+  - Overlay: no-drop ring only near its edge while the ball rests; tee markers are blue-capped posts (not ball-like dots); aim arrow flat on the ground, thicker with a dark outline; aim label "N° R of pin · loft N°" with an outline; cup has a rim and a minimum size; line widths follow the UI scale.
+  - Text-heavy windows are opaque (94%); the main window remembers its page size across restarts.
+- **0.8.0:** Cleanup and bug-fix pass (no gameplay or HUD changes intended).
+  - Fixes: checkpoints no longer count on the jump back after water / out of bounds / a lost ball; "Continue hole" after restarting no longer charges +1 on an unstarted hole; a stale "shots back" menu choice can't crash; restart / start game can't overlap a running game; course objects can't be placed from another zone; removing a hole shifts the per-hole best scores; a slow ball can rest in a V-shaped crease instead of rocking forever (ridges unaffected); placing a ball under a table / low arch lands under it; a ball moving 90 s without a shot is settled; NaN / non-finite guards on hits, raycasts, camera and wind; surface values clamped to the UI ranges; exceptions in per-frame code are caught and logged once instead of freezing the ball; a queued emote is dropped on a zone change; the audio device is reopened after a failure; the 3D ball is removed at logout.
+  - Performance: no per-frame LINQ or array allocations in the overlay, trail, wind strands, shot window and menus; ball state is read under its lock everywhere; the Wii Golf files' existence is checked every 2 s instead of every frame, and the files are decoded in the background once that pack is active (no hitch on the first sound).
+  - Removed dead code (unused helpers, fields and usings) and stale comments.
+- **0.7.26:** Bombfish is 1.92× by default. Players only see the ball look dropdown and the custom image path; picture size, spin, model size, status, tuning and the animation test are shown in Debug mode only. Shot window: the launch angle wedge fits its box at every angle (it overlapped the text above 45°).
+- **0.7.25:** Ozma's glide: the rider and mount are put into flying movement while gliding, and the glide is played on both. Test panel: *Flying movement* switch and the movement state.
+- **0.7.24:** Ozma's take-off / glide / landing are played on the mount itself, which is what works in game. The glide is only restarted if the game fell back to the idle.
+- **0.7.23:** Ozma is now the real Demi-Ozma mount ridden by a hidden copy of you, because the flying mount animations only reach the mount through its rider.
+- **0.7.22:** Ozma's animations start 0.3 s after its skeleton loads (no longer waiting on a visibility flag that may never be set for characters). Added a temporary animation test panel and a switch for the mount_idle layer.
+- **0.7.21:** Ozma is copied onto itself after the copy from your character (as Brio does), so Penumbra / Glamourer stop putting your own model back on it. The retry pause after a failed model only applies to that model, so switching to another look is instant.
+- **0.7.20:** Fix: Ozma could show as a tiny copy of your character after switching looks. The overriding second model id is cleared, and a wrongly drawn character is redrawn.
+- **0.7.19:** Bombfish is static again (bare render object). Ozma waits for its skeleton before starting the idle, stops the mount_idle layer in the air so take-off / glide / landing show, and gets default tuning (centre 0, 0.06, 0.008; size 1.83×). Model size is per model.
+- **0.7.18:** Fix: 3D models didn't appear. The client-side character is now set up from yours first, like Brio does. Added a *Status* line, and a 5 s pause before retrying after an error.
+- **0.7.17:** 3D balls are now client-side characters, so Ozma plays the mount's idle / take-off / glide / landing animations and shows one form at a time. Automatic model centre from its bounds (rolls and scales about its middle); tuning values are now corrections. Removed the Fireball and the part-hiding checkboxes.
+- **0.7.16:** Temporary model tuning: centre offset and height (the model now rolls about its own centre, at a speed set by its radius), hide model parts, show the real ball, copy values. The Fireball effect is placed before it starts and restarted to follow the ball.
+- **0.7.15:** Ball look is a dropdown. Added 3D ball models (experimental): Bombfish, Ozma, Fireball with a fire effect, plus a *Model size* slider.
+- **0.7.14:** Ball look choice: white ball, the Sphene and Wuk Lamat sprites (shipped next to the `.dll`), or a custom image. The ball is drawn 50% smaller (0.06 y).
+- **0.7.13:** Wii Golf announcer lines are quieter by default (45%), with an *Announcer volume* slider.
+- **0.7.12:** The Wii Golf `.wav` files load from the plugin's own folder (next to the `.dll`); the folder setting is gone. The build copies project `.wav` files there.
+- **0.7.11:** Sound pack setting: Vanilla XIV (default) or Wii Golf (your own `.wav` files: hit, whoosh, landing, splash, cup, hole-in music, crowd cheer, announcer score lines, chip-in / nice in, nice shot / nice on).
+- **0.7.10:** Removed the colouring of game text (text colours and background tint): call-outs use the game's own blue (info) and red (warning) again.
+- **0.7.9:**
+  - Fix: a coloured call-out lost its colours when another call-out was sent right after it. The game queues them, and the tint now follows the text on screen.
+  - Paler, vanilla-like text colours with a coloured glow, and slightly darker background tints.
+- **0.7.8:**
+  - *Restart hole* is replaced by *Restart course*: confirm, start over from hole 1, all scores wiped, no penalty.
+  - Leaving the zone and coming back offers *Continue hole* instead (ball where it lay, free).
+  - The game text background is tinted green or gold for good news.
+- **0.7.7:**
+  - Game text (GimmickText) is the default announcement style; configs switch once.
+  - Good news in game text is coloured green or gold.
+  - Shorter announcements: *HOLE 1 · PAR 3* at a hole's start, and *NICE SHOT!* / *SO CLOSE!* without distances.
+  - *Restart hole* asks to confirm.
+  - New off-screen arrow pointing to the pin (setting, on by default, during a game or test).
+- **0.7.6:**
+  - No *Redo* for the power: once chosen, you shoot.
+  - Both markers are 25% faster: spin 0.8 s, power 0.64 s. Configs still on the old defaults switch once.
+  - New on-screen text style *Game text (GimmickText)*, the game's own centre-screen call-out.
+- **0.7.5:** Power marker faster (0.8 s for 0-100%; old default configs switched once). Markers move slower near 0 and faster towards the ends (adjustable, default ±20%).
+- **0.7.4:**
+  - Drop at my feet: +2 (was +1), at most twice per game, with a confirmation step (`/golf drop confirm` for the command).
+  - The shot window's spin and power bars are one 2D grid: hold/release for power (vertical), then hold/release for spin (horizontal), which hits. No free "no spin".
+- **0.7.3:** *Drop at my feet* for a stuck ball: +1, within 10 y of the ball, on playable ground, and outside a 10 y sphere around the cup (shown while a drop is on offer). It's in the game menu, the shot window and `/golf drop`, and all three values are adjustable in Rules.
+- **0.7.2:**
+  - Checkpoints activate when a shot passes through their circle (height ignored), not only when the ball stops there.
+  - New course option *Players may go back 1 or 2 shots* (+1 per shot stepped back).
+  - The *Go back...* menu offers the tee, any checkpoint reached and, when allowed, 1 or 2 shots back.
+- **0.7.1:**
+  - Fix: *With mouse* placement didn't react to clicks. Dalamud only passes mouse buttons to ImGui while the cursor is over an ImGui window, so clicks on the world were never seen. The button is now read from Windows, and only while the game window is focused and the cursor isn't over a plugin window.
+  - Fix: water. Swimmable water (`0x400` + `0x2000` on id 0) and shallow water (id 13) count as water, checked before the unlandable flag, so the ball no longer bounces across water as if it were out of bounds.
+  - Id 3 is sand.
+- **0.7.0:** First playable version.
+  - The main menu (Open, `/golf`) offers Play, Course editor and Settings.
+  - Courses are `.json` files holding the layout only; records are kept per course in the config, never in the files.
+  - Solo games: holes in order, a scorecard, auto next hole, a results screen with Retry / Another course / Main menu, earlier attempts kept, best scores.
+  - The course editor has new / open / save / save as, reordering holes, test hole and play course.
+  - Settings split into player settings and Debug mode tabs; debug overlays are off unless Debug mode is on.
+  - During a game the course can't be edited and the ball can't be moved by hand. "Restart hole" keeps the hole's strokes (+1 penalty).
+  - Old per-zone courses are moved into course files once.
+
+- **0.6.1:** New default sounds, picked in game (see the table above). Sounds can now be mixed (+Mix). New "strong hit" sound for hard shots that is cut as soon as the ball touches anything. Configs still on a v0.6.0 default sound switch to the new defaults once.
+- **0.6.0:** Feedback update: on-screen announcements in the game font (score names, chip-in / long putt, splash, out of bounds, checkpoint, hole start, good shots), an off-screen arrow pointing to the ball, and vanilla game sounds for hitting (louder with power), landing, holing out (FATE-complete jingle), hazards, checkpoints and hole start. New Feedback tab with a sound browser to pick any game sound.
+- **0.5.7:** Review fixes:
+  - Deleting a hole while playing a later one no longer mixes up the round's hole.
+  - Deleting a checkpoint keeps the round's reached checkpoints right.
+  - Checkpoints count only where the ball comes to rest, not when a shot flies past them.
+  - A ball placed or teed up in water/OB stays there and can't be hit (place it again). It no longer becomes the "last lie" that later hazards send you back to.
+  - "Back to last lie" during a shot counts as a lost ball (+1), so it can't be used to dodge a hazard.
+  - `/golf back` does nothing after the hole is finished.
+  - You can't hit a ball more than 2.5 y above or below your feet.
+  - Releasing the power button at ~0% cancels instead of wasting a stroke.
+  - `/golf stop` doesn't pull the ball out of the cup.
+  - Random wind: the new hole's wind applies straight away, even mid-flight, and switching fixed → random picks a fresh wind.
+  - The collision streaming override is released properly on zone change.
+  - Config tolerates missing sections.
+  - Text fixes: help lists `shot`, "rpm spin" label, clearer `/golf hit` errors, plugin description.
+- **0.5.6:** Gentler power: max launch speed 45 y/s (was 70), so a full shot carries about 110–140 y and 50% about 45–55 y. HardFloor now behaves like outdoor paving or gravel instead of polished glass: restitution 0.40, bounce friction 0.70, rolling resistance 0.12, so it rolls about 25% further than grass. Existing configs get the new values only where they were still at the old defaults.
+- **0.5.5:** Fix: emotes didn't play at all in 0.5.4. The "still emoting" check used `IsEmoting()`, which stays true after any emote has finished. The plugin now watches the actual animation of the last emote it played. Fume is the new default for water / out of bounds (existing configs with no hazard emote are switched over once). A chat message now says when an emote couldn't be used.
+- **0.5.4:** Fix: Happy didn't play when the ball dropped in while Sulk from the hit was still animating. Emotes now queue and wait for the previous one to finish, and a hole-in overrides a waiting hit emote.
+- **0.5.3:** Emotes are real emotes by default (everyone sees them), performed the same way as clicking them in the Emotes window. Existing configs are switched over once.
+
+- **0.5.2:** Emotes on golf events (default Sulk on hit, Happy when holed), local-only by default with an opt-in real-emote mode.
+
+- **0.5.1:** Random wind mode per hole (speed range, any direction or a direction arc, change interval), blended changes, and no changes mid-shot. Wind strands drift around the player.
+
+- **0.5.0:** Arcade shot mechanic: aim by standing at the ball, then launch angle, a hold-and-release spin bar, and a hold-and-release power bar that hits. Sidespin curves the ball. Per-hole wind (km/h and direction). New checkpoints are named "CheckPoint N".
+
+- **0.4.0:** Holes (tee, cup with flagstick, par, best score), checkpoints (flag on a pole, activation radius, back-to-checkpoint), stroke and penalty scoring, a Course tab with coordinates for everything, finer power control, and a custom ball texture (circle crop or spinning).
+
+- **0.3.2:** New known ids: 2 grass (0x7002), 11 snow (0x700B). Out of bounds (unlandable) now only counts when the ball comes to rest on it; bouncing or rolling across it is allowed.
+
+- **0.3.1:** Surface ids from in-game findings: 4 hard floor, 5 wood, 6 metal, 9 sand, 10 carpet; new kinds Wood, Metal, HardFloor, Carpet and OutOfBounds. Unlandable (0x200000) is always a hazard. Footstep-particle guesses are now optional and off by default. The calibrator is gone; the Surfaces tab can label the id under you in one click.
+
+- **0.3.0:** Per-surface physics (bounce, friction, rolling, softness, hazards), the Surfaces tab, and the game's CollisionIdPallet table read at runtime.
+
+- **0.2.3:** Safety audit of client-side behaviour. The collision-loading override now also includes the player's position, only takes over when the game isn't using a forced area itself, backs off if anything else changes it, and restores the previous value only if it's still the one the plugin wrote. Added the "Client-side only" section above.
+
+- **0.2.2:** Replaced the fixed "lift" with real backspin. The old lift was 1.5 g at full power, stronger than gravity: 45° shots flew straight at first, and steep shots were pushed backwards until they went straight up. Now spin comes from launch angle and power, lift follows measured golf-ball data, spin fades in flight, and near-vertical launches get almost no spin. New Physics-tab sliders for spin; the window shows spin for the planned shot and in flight.
+
+- **0.2.1:** Fixed bounces off floors and ceilings sometimes going straight up and losing all forward speed. Bounce friction could remove the whole sliding speed on impacts steeper than about 44°; it is now capped at the physical limit of 2/7. Hits on colliders that report no surface normal now measure the real surface with two extra rays, instead of assuming the surface faces straight back along the ball's path.
