@@ -3,7 +3,7 @@
     "Author": "Lan4077",
     "Name": "XIV Golf",
     "InternalName": "XIVGolf",
-    "AssemblyVersion": "0.13.2.0",
+    "AssemblyVersion": "0.14.0.0",
     "Description": "Turn any zone into a golf course. Create and share courses with your friends. Singleplayer only.",
     "ApplicableVersion": "any",
     "Tags": [
@@ -17,7 +17,7 @@
     "CanUnloadAsync": false,
     "LoadPriority": 0,
     "Punchline": "Golf",
-    "Changelog": "Editor: checkpoints are placed at your feet or with the mouse, like the tee and cup.",
+    "Changelog": "Optional golf swing for your character (Settings, Visuals). Needs Penumbra; only you see it.",
     "AcceptsFeedback": true,
     "DownloadLinkInstall": "https://github.com/Lan4077/XIVGolf/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/Lan4077/XIVGolf/releases/latest/download/latest.zip",
