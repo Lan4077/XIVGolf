@@ -2,6 +2,11 @@
 
 Newest first. Older entries describe the plugin as it was then.
 
+- **0.14.4:** golf swing: the arms move like a person's joints.
+  - Shoulder, elbow, forearm and wrist each have their real range of motion, and there is a limit on how fast an arm turns about its own axis. The quick arm spins around the hit are gone.
+  - Finish of a hard shot: hands beside the head, left elbow down and out, club behind the back.
+  - After a soft shot the arms stay stretched towards the target.
+
 - **0.14.3:** golf swing: the finish of a hard shot is right again. The golfer stands up, with the hands over the left shoulder; before, the body tipped sideways and the right arm went up in front of the face.
   - After a soft shot the golfer stays down instead of standing up.
 

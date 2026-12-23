@@ -20,13 +20,6 @@ internal sealed partial class SwingFitter
 
     private float gripAngle = GripAngle;
 
-    // How far joints go (soft: comfortable, hard: never on purpose). Usual textbook ranges of motion.
-    private static readonly Limit ForearmRoll = new(-50, 50, -78, 78);
-    private static readonly Limit WristBend = new(-50, 50, -68, 68);
-    private static readonly Limit WristTilt = new(-28, 22, -38, 30); // towards the little finger, towards the thumb
-    private static readonly Limit ArmTwist = new(-70, 70, -92, 92);
-    private static readonly Limit Elbow = new(0, 120, 0, 142);
-
     /// <summary>How far a shoulder can be brought forward or down to reach.</summary>
     private const float ShoulderReach = 10f * Degree;
 
@@ -132,6 +125,10 @@ internal sealed partial class SwingFitter
         public readonly Vector3 Fingers, Across, Palm;
 
         public readonly Vector3 UpperAxis, ForeAxis, HandNormal;
+
+        /// <summary>At rest: the side the elbow folds to, square to each bone.</summary>
+        public readonly Vector3 UpperCrease, ForeCrease;
+
         public readonly float UpperLength;
 
         /// <summary>Wrist to knuckles.</summary>
@@ -157,6 +154,8 @@ internal sealed partial class SwingFitter
             UpperAxis = Vector3.Normalize(b - a);
             UpperLength = (b - a).Length();
             ForeAxis = Vector3.Normalize(c - b);
+            UpperCrease = Vector3.Normalize(Vector3.UnitZ - (UpperAxis * UpperAxis.Z));
+            ForeCrease = Vector3.Normalize(Vector3.UnitZ - (ForeAxis * ForeAxis.Z));
             Size = sk.Positions[knuckle].Length();
             Width = Vector3.Distance(sk.WorldPositions[sk["j_hito_a_" + side]], sk.WorldPositions[sk["j_ko_a_" + side]]);
             FingerRadius = 0.0012f + (0.085f * Width); // measured on the game's bare hands
@@ -222,30 +221,15 @@ internal sealed partial class SwingFitter
     }
 
     /// <summary>How strained the arm is with the elbow sticking out in this direction.</summary>
-    private static float Strain(ArmBones arm, in ShoulderPose from, in HandPose hand, Vector3 pole)
+    private static float Strain(ArmBones arm, in ShoulderPose from, in HandPose hand, Vector3 pole, out ArmAngles joints)
     {
         var missing = arm.Limb.Bend(from.Position, hand.Wrist, pole, out var upper, out var lower, out var bend);
 
-        // The wrist: first the forearm's roll, then what is left as bend (palm / back) and tilt (little finger / thumb).
-        var wrist = Quaternion.Conjugate(lower) * hand.Turn;
-        var roll = TwistAbout(wrist, arm.ForeAxis);
-        var rest = Vector(wrist * Quaternion.CreateFromAxisAngle(arm.ForeAxis, -roll));
-        var shoulder = Quaternion.Conjugate(from.Chest) * upper;
-        var direction = Vector3.Transform(arm.UpperAxis, shoulder);
-
-        // Within the limits, the less twisted the better: twist can sit in the forearm or in the upper arm, half each is best.
-        var turned = TwistAbout(shoulder, arm.UpperAxis);
-        float bent = Vector3.Dot(rest, arm.Across), tilted = Vector3.Dot(rest, arm.HandNormal);
-        var cost = (roll * roll * 2f) + (turned * turned * 1.2f) + (((bent * bent) + (tilted * tilted)) * 9f) + ForearmRoll.Cost(roll) + WristBend.Cost(Vector3.Dot(rest, arm.Across)) + WristTilt.Cost(Vector3.Dot(rest, arm.HandNormal)) +
-                   ArmTwist.Cost(turned) + Elbow.Cost(bend) + (missing * missing * 20000f);
-
-        // The upper arm neither goes through the chest nor far behind the back.
-        var across = -(direction.X * arm.Out) - 0.72f;
-        var behind = -direction.Z - 0.55f;
-        cost += (across > 0 ? across * across * 90f : 0) + (behind > 0 ? behind * behind * 90f : 0);
+        joints = JointsOf(arm, from.Chest, upper, lower, hand.Turn, bend);
+        var cost = Discomfort(joints) + (missing * missing * 20000f);
+        var elbowAt = from.Position + (Vector3.Transform(arm.UpperAxis, upper) * arm.UpperLength);
 
         // Elbow, forearm and wrist stay out of chest, belly, head and thighs.
-        var elbowAt = from.Position + (direction.LengthSquared() > 0 ? Vector3.Transform(direction, from.Chest) * arm.UpperLength : Vector3.Zero);
         foreach (var part in from.Trunk)
         {
             for (var i = -2; i < 4; i++)
@@ -253,7 +237,7 @@ internal sealed partial class SwingFitter
                 var at = i < 0 ? Vector3.Lerp(elbowAt, from.Position, i * -0.27f) : Vector3.Lerp(elbowAt, hand.Wrist, i / 3f);
                 var deep = part.Radius + from.Thick - part.Distance(at);
                 if (deep > 0)
-                    cost += deep * deep * (i == -2 ? 3000f : i <= 0 ? 150000f : 6000f);
+                    cost += deep * deep * (i == -2 ? 3000f : 150000f);
             }
         }
 
@@ -329,10 +313,11 @@ internal sealed partial class SwingFitter
         {
             int lag = s / RollSteps, roll = s % RollSteps;
             var list = new List<(int, float)>();
+            // A club that wavers after the hit spins the forearms with it: changes are dear.
             for (var dl = Math.Max(-2, -lag); dl <= Math.Min(2, LagSteps - 1 - lag); dl++)
             {
                 for (var dr = -3; dr <= 3; dr++)
-                    list.Add((((lag + dl) * RollSteps) + ((roll + dr + RollSteps) % RollSteps), (dl * dl * 0.25f) + (dr * dr * 0.12f)));
+                    list.Add((((lag + dl) * RollSteps) + ((roll + dr + RollSteps) % RollSteps), (dl * dl * 10f) + (dr * dr * 40f)));
             }
 
             steps[s] = list.ToArray();
@@ -365,7 +350,7 @@ internal sealed partial class SwingFitter
         var zero = Square(axis);
         var best = float.MaxValue;
         for (var i = 0; i < coarse; i++)
-            best = MathF.Min(best, Strain(arm, from, hand, Vector3.Transform(zero, Quaternion.CreateFromAxisAngle(axis, i * MathF.Tau / coarse))));
+            best = MathF.Min(best, Strain(arm, from, hand, Vector3.Transform(zero, Quaternion.CreateFromAxisAngle(axis, i * MathF.Tau / coarse)), out _));
         return best;
     }
 
@@ -375,6 +360,7 @@ internal sealed partial class SwingFitter
     {
         const float step = MathF.Tau / ElbowSteps;
         var costs = new float[clubs.Length][];
+        var joints = new ArmAngles[clubs.Length][];
         var axes = new Vector3[clubs.Length];
         var zeros = new Vector3[clubs.Length];
         for (var f = 0; f < clubs.Length; f++)
@@ -387,8 +373,9 @@ internal sealed partial class SwingFitter
             // point of the swing, and the elbow would spin there.
             zeros[f] = f == 0 ? Square(axes[0]) : Vector3.Transform(zeros[f - 1], Between(axes[f - 1], axes[f]));
             costs[f] = new float[ElbowSteps];
+            joints[f] = new ArmAngles[ElbowSteps];
             for (var i = 0; i < ElbowSteps; i++)
-                costs[f][i] = Strain(arm, from, hand, Vector3.Transform(zeros[f], Quaternion.CreateFromAxisAngle(axes[f], i * step)));
+                costs[f][i] = Strain(arm, from, hand, Vector3.Transform(zeros[f], Quaternion.CreateFromAxisAngle(axes[f], i * step)), out joints[f][i]);
         }
 
         var steps = new (int, float)[ElbowSteps][];
@@ -399,7 +386,7 @@ internal sealed partial class SwingFitter
                 steps[s][d + ElbowSpeed] = ((s + d + ElbowSteps) % ElbowSteps, d * d * calm);
         }
 
-        var path = SmoothestPath(costs, steps);
+        var path = SmoothestPath(costs, steps, (f, a, b) => Spin(joints[f - 1][a], joints[f][b]));
         var angles = Array.ConvertAll(path, i => i * step);
         Unwrap(angles);
         angles = Blur(angles);
@@ -411,9 +398,10 @@ internal sealed partial class SwingFitter
 
     /// <summary>
     /// The cheapest way through all frames (dynamic programming): each state's own cost plus the cost of getting there.
-    /// <paramref name="steps"/>: for every state, the states it can come from and what that step costs.
+    /// <paramref name="steps"/>: for every state, the states it can come from and what that step costs; <paramref name="between"/>
+    /// adds what depends on the frame too (frame, from, to).
     /// </summary>
-    private static int[] SmoothestPath(float[][] costs, (int From, float Cost)[][] steps)
+    private static int[] SmoothestPath(float[][] costs, (int From, float Cost)[][] steps, Func<int, int, int, float>? between = null)
     {
         var total = (float[])costs[0].Clone();
         var came = new int[costs.Length][];
@@ -426,9 +414,12 @@ internal sealed partial class SwingFitter
                 var best = float.MaxValue;
                 foreach (var (from, cost) in steps[s])
                 {
-                    if (total[from] + cost < best)
+                    var sum = total[from] + cost;
+                    if (between != null && sum < best)
+                        sum += between(f, from, s);
+                    if (sum < best)
                     {
-                        best = total[from] + cost;
+                        best = sum;
                         came[f][s] = from;
                     }
                 }
@@ -541,11 +532,21 @@ internal sealed partial class SwingFitter
 
         // The recorded golfer's hands are over his right leg at the ball. Low hands belong in the middle.
         var home = (Vector3[])recorded.Clone();
-        var middle = ((bodies[0].Left.Position.X + bodies[0].Right.Position.X) / 2f);
+        var middle = (bodies[0].Left.Position.X + bodies[0].Right.Position.X) / 2f;
         for (var f = 0; f < frames; f++)
         {
             var raised = Math.Clamp((recorded[f].Y - recorded[0].Y) / (size * 0.9f), 0f, 1f);
-            home[f].X += (middle - recorded[0].X) * (1f - (raised * raised * (3f - (2f * raised))));
+            raised = raised * raised * (3f - (2f * raised));
+            home[f].X += (middle - recorded[0].X) * (1f - raised);
+
+            // In the finish they go over the left shoulder. The recorded golfer stops short of that. Lower hands stay in front.
+            var high = Math.Clamp((((recorded[f].Y - recorded[0].Y) / size) - 0.7f) / 0.5f, 0f, 1f);
+            if (f > hit && high > 0)
+            {
+                high = high * high * (3f - (2f * high));
+                var side = Vector3.Normalize(bodies[f].Left.Position - bodies[f].Right.Position);
+                home[f] += ((side * 0.4f) - (bodies[f].Left.Front * 0.45f)) * size * high;
+            }
         }
         for (var f = 0; f < frames; f += 2)
         {
@@ -556,7 +557,7 @@ internal sealed partial class SwingFitter
             float Cost(Vector3 at)
             {
                 var off = (at - home[f]) / size;
-                var cost = (off.LengthSquared() * float.Lerp(20f, 1500f, up)) + (off.X * off.X * 300f * (1f - up)) + Best(left, bodies[f].Left, HandOn(left, clubs[f], at, down, toeUp)) + Best(right, bodies[f].Right, HandOn(right, clubs[f], at, down, toeUp));
+                var cost = (off.LengthSquared() * 80f) + (off.X * off.X * 100f * (1f - up)) + Best(left, bodies[f].Left, HandOn(left, clubs[f], at, down, toeUp)) + Best(right, bodies[f].Right, HandOn(right, clubs[f], at, down, toeUp));
                 // Through the ball the hands are as high and as far out as at address, so that one club length fits both.
                 var back = (at - grips[0]) / size;
                 cost += f == 0 ? 0 : NearImpact(f - hit) * 400f * ((back.Y * back.Y) + (back.Z * back.Z));
@@ -564,7 +565,7 @@ internal sealed partial class SwingFitter
                 {
                     var deep = part.Radius + ((part.Head ? 1.6f : HandRoom) * left.Width) - part.Distance(at);
                     if (deep > 0)
-                        cost += deep * deep * 20000f;
+                        cost += deep * deep * 60000f;
                 }
 
                 return cost;
