@@ -549,10 +549,14 @@ internal sealed partial class SwingFitter
         }
         for (var f = 0; f < frames; f += 2)
         {
+            // High hands follow the recorded golfer: over the shoulder at the top and in the finish.
+            var up = Math.Clamp((recorded[f].Y - recorded[0].Y) / (size * 0.9f), 0f, 1f);
+            up = up * up * (3f - (2f * up));
+
             float Cost(Vector3 at)
             {
                 var off = (at - home[f]) / size;
-                var cost = off.LengthSquared() * 20f + (off.X * off.X * 300f) + Best(left, bodies[f].Left, HandOn(left, clubs[f], at, down, toeUp)) + Best(right, bodies[f].Right, HandOn(right, clubs[f], at, down, toeUp));
+                var cost = (off.LengthSquared() * float.Lerp(20f, 1500f, up)) + (off.X * off.X * 300f * (1f - up)) + Best(left, bodies[f].Left, HandOn(left, clubs[f], at, down, toeUp)) + Best(right, bodies[f].Right, HandOn(right, clubs[f], at, down, toeUp));
                 // Through the ball the hands are as high and as far out as at address, so that one club length fits both.
                 var back = (at - grips[0]) / size;
                 cost += f == 0 ? 0 : NearImpact(f - hit) * 400f * ((back.Y * back.Y) + (back.Z * back.Z));

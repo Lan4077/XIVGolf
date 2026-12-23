@@ -309,13 +309,14 @@ internal sealed partial class SwingFitter
         Lean(bent);
     }
 
-    /// <summary>1 until the club has met the ball, then the golfer straightens up. After a putt he stays down.</summary>
+    /// <summary>1 until the club has met the ball, then the golfer straightens up. After a putt or a soft shot he stays down.</summary>
     private static float Bent(SwingClip clip, int frame)
     {
         if (clip.Putt)
             return 1f;
         var t = Math.Clamp((frame - clip.Impact) / 14f, 0f, 1f);
-        return 1f - (t * t * (3f - (2f * t)));
+        var hard = Math.Clamp((clip.Power - 0.25f) / 0.45f, 0f, 1f);
+        return 1f - (hard * t * t * (3f - (2f * t)));
     }
 
     /// <summary>
@@ -324,7 +325,7 @@ internal sealed partial class SwingFitter
     /// </summary>
     private void Lean(float bent)
     {
-        var hinge = Quaternion.CreateFromAxisAngle(Vector3.UnitX, ExtraLean * float.Lerp(0.3f, 1f, bent));
+        var hinge = Quaternion.CreateFromAxisAngle(Vector3.UnitX, ExtraLean * bent);
         foreach (var bone in new[] { "n_hara", "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c" })
         {
             if (sk.Has(bone) && fixedBone[sk[bone]])
@@ -341,7 +342,7 @@ internal sealed partial class SwingFitter
         {
             share += 1f / 3f;
             if (sk.Has(bone) && fixedBone[sk[bone]])
-                fixedRotation[sk[bone]] = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(ahead, drop * bent * share) * fixedRotation[sk[bone]]);
+                fixedRotation[sk[bone]] = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(ahead, drop * bent * bent * bent * share) * fixedRotation[sk[bone]]);
         }
     }
 

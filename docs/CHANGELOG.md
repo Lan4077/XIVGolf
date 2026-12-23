@@ -2,6 +2,9 @@
 
 Newest first. Older entries describe the plugin as it was then.
 
+- **0.14.3:** golf swing: the finish of a hard shot is right again. The golfer stands up, with the hands over the left shoulder; before, the body tipped sideways and the right arm went up in front of the face.
+  - After a soft shot the golfer stays down instead of standing up.
+
 - **0.14.2:** golf swing: a natural posture, modelled on real golfers and on how the game's own animations move shoulders, elbows and wrists.
   - The character bends at the hips with a straighter back, and the arms hang down from the shoulders instead of reaching forward.
   - Wrists, forearms and shoulders are relaxed; the elbows no longer stick out.
