@@ -28,7 +28,7 @@ internal sealed partial class SwingFitter
     private static readonly Limit Elbow = new(0, 120, 0, 142);
 
     /// <summary>How far a shoulder can be brought forward or down to reach.</summary>
-    private const float ShoulderReach = 26f * Degree;
+    private const float ShoulderReach = 36f * Degree;
 
     /// <summary>What a twisted arm costs, per radian squared.</summary>
     private const float Relaxed = 0.7f;
@@ -38,6 +38,7 @@ internal sealed partial class SwingFitter
     private const int LagSteps = 17; // of 8 degrees, the middle one = as recorded
     private const float LagStep = 8f * Degree;
     private const int ElbowSteps = 72; // of 5 degrees
+    private const int ElbowSpeed = 4; // steps from one frame to the next
 
     /// <summary>1 at the impact, falling off within a few frames: there the club must do what the ball needs.</summary>
     private static float NearImpact(int frames)
@@ -68,7 +69,8 @@ internal sealed partial class SwingFitter
             if (soft <= 0)
                 return 0;
             var hard = MathF.Max(0, MathF.Max(HardMin - a, a - HardMax));
-            return (soft * soft * 0.01f) + (hard * hard * 0.08f);
+            var broken = MathF.Max(0, hard - 18f); // a spin through an impossible angle is worse than touching the body
+            return (soft * soft * 0.01f) + (hard * hard * 0.5f) + (broken * broken * 20f);
         }
     }
 
@@ -202,7 +204,10 @@ internal sealed partial class SwingFitter
     }
 
     /// <summary>Where an arm starts, how the chest is turned away from rest, the body the arm has to stay out of, and half the arm's thickness.</summary>
-    private readonly record struct ShoulderPose(Vector3 Position, Quaternion Chest, Capsule[] Trunk, float Thick);
+    private readonly record struct ShoulderPose(Vector3 Position, Quaternion Chest, Capsule[] Trunk, float Thick)
+    {
+        public Vector3 Front => Vector3.Transform(Vector3.UnitZ, Chest);
+    }
 
     /// <summary>One frame of the body, before the arms.</summary>
     private sealed record BodyPose(bool[] Fixed, Quaternion[] Turns, Vector3 Hara, ShoulderPose Left, ShoulderPose Right, Capsule[] Trunk);
@@ -245,11 +250,12 @@ internal sealed partial class SwingFitter
         var elbowAt = from.Position + (direction.LengthSquared() > 0 ? Vector3.Transform(direction, from.Chest) * arm.UpperLength : Vector3.Zero);
         foreach (var part in from.Trunk)
         {
-            for (var i = 0; i < 4; i++)
+            for (var i = -2; i < 4; i++)
             {
-                var deep = part.Radius + from.Thick - part.Distance(Vector3.Lerp(elbowAt, hand.Wrist, i / 3f));
+                var at = i < 0 ? Vector3.Lerp(elbowAt, from.Position, i * -0.27f) : Vector3.Lerp(elbowAt, hand.Wrist, i / 3f);
+                var deep = part.Radius + from.Thick - part.Distance(at);
                 if (deep > 0)
-                    cost += deep * deep * (i == 0 ? 2500f : i == 1 ? 4000f : 6000f); // an elbow may brush the ribs
+                    cost += deep * deep * (i == -2 ? 200000f : i <= 0 ? 400000f : 6000f);
             }
         }
 
@@ -282,7 +288,7 @@ internal sealed partial class SwingFitter
             clubs[f] * Quaternion.CreateFromAxisAngle(plane, lag) * Quaternion.CreateFromAxisAngle(down, roll));
 
         // The softer the shot, the quieter the wrists.
-        var quiet = 1.5f * Math.Clamp((0.65f - clip.Power) / 0.4f, 0f, 1f);
+        var quiet = 0.3f * Math.Clamp((0.65f - clip.Power) / 0.4f, 0f, 1f);
         var costs = new float[frames][];
         Parallel.For(0, frames, f =>
         {
@@ -390,9 +396,9 @@ internal sealed partial class SwingFitter
         var steps = new (int, float)[ElbowSteps][];
         for (var s = 0; s < ElbowSteps; s++)
         {
-            steps[s] = new (int, float)[9];
-            for (var d = -4; d <= 4; d++)
-                steps[s][d + 4] = ((s + d + ElbowSteps) % ElbowSteps, d * d * calm);
+            steps[s] = new (int, float)[(2 * ElbowSpeed) + 1];
+            for (var d = -ElbowSpeed; d <= ElbowSpeed; d++)
+                steps[s][d + ElbowSpeed] = ((s + d + ElbowSteps) % ElbowSteps, d * d * calm);
         }
 
         var path = SmoothestPath(costs, steps);
@@ -490,7 +496,7 @@ internal sealed partial class SwingFitter
     /// <summary>The body of the solved pose, with a little room for clothes: trunk from hips to neck, head, thighs.</summary>
     private Capsule[] Trunk()
     {
-        const float clothes = 0.008f;
+        var clothes = 0.02f * MathF.Min(1f, handScale);
         var parts = new Capsule[shape.Levels.Length + 3];
         for (var i = 0; i < shape.Levels.Length; i++)
         {
@@ -528,8 +534,32 @@ internal sealed partial class SwingFitter
         }
     }
 
-    /// <summary>Moves the grip out of the body where the hands would touch it, smoothly over the neighbouring frames.</summary>
-    private void KeepClear(Vector3[] grips, BodyPose[] bodies)
+    /// <summary>
+    /// Keeps low hands in front of the chest. Further to the side, the other side's arm would have to go through it. Hands
+    /// above the shoulders are free: there the arm lies across the chest, not in it.
+    /// </summary>
+    private void KeepInFront(Vector3[] grips, BodyPose[] bodies)
+    {
+        var need = new Vector3[grips.Length];
+        for (var f = 0; f < grips.Length; f++)
+        {
+            Vector3 l = bodies[f].Left.Position, r = bodies[f].Right.Position;
+            var side = Vector3.Normalize(l - r);
+            var from = grips[f] - ((l + r) / 2f);
+            var low = Math.Clamp((-from.Y / left.Limb.Reach / 0.5f) - 0.1f, 0f, 1f);
+            low = low * low * (3f - (2f * low));
+            var off = Vector3.Dot(from, side);
+            var most = 0.5f * left.Limb.Reach;
+            var over = off - Math.Clamp(off, -most, 0.2f * left.Limb.Reach); // the lead arm may lead
+            var level = Vector3.Normalize(side with { Y = 0 });
+            need[f] = level * (-over * low);
+        }
+
+        Push(grips, need);
+    }
+
+    /// <summary>Moves the grip out of the body where hands or straight arms would touch it, smoothly over the neighbouring frames.</summary>
+    private void KeepClear(Vector3[] grips, BodyPose[] bodies, Quaternion[] clubs, Vector3 down, Vector3 toeUp)
     {
         var need = new Vector3[grips.Length];
         for (var pass = 0; pass < 2; pass++)
@@ -544,6 +574,31 @@ internal sealed partial class SwingFitter
                     var deep = part.Radius + (room * left.Width) - away.Length();
                     if (deep > 0 && away.LengthSquared() > 1e-8f)
                         need[f] += Vector3.Normalize(away) * deep;
+                }
+
+                var worst = 0f;
+                var push = Vector3.Zero;
+                Along(left, bodies[f].Left);
+                Along(right, bodies[f].Right);
+                need[f] += push * 0.5f;
+
+                // The straight line from shoulder to wrist: if that is clear, there is room for the arm.
+                void Along(ArmBones arm, in ShoulderPose shoulder)
+                {
+                    var line = HandOn(arm, clubs[f], grips[f], down, toeUp).Wrist - shoulder.Position;
+                    var aside = Vector3.Normalize(shoulder.Front - (line * (Vector3.Dot(shoulder.Front, line) / line.LengthSquared())));
+                    foreach (var part in shoulder.Trunk)
+                    {
+                        if (part.Head)
+                            continue;
+                        for (var t = 0.35f; t < 0.95f; t += 0.15f)
+                        {
+                            var at = shoulder.Position + (line * t);
+                            var deep = part.Radius + shoulder.Thick - part.Distance(at);
+                            if (deep > worst)
+                                (worst, push) = (deep, aside * MathF.Min(deep / t, 0.2f * arm.Limb.Reach));
+                        }
+                    }
                 }
 
                 // With the hands up behind the head, the arms pass beside the face: they need room as well.
@@ -584,6 +639,27 @@ internal sealed partial class SwingFitter
             var distance = to.Length();
             var over = distance - (arm.Limb.Reach * 0.985f);
             return over > 0 ? to * (-over / distance) : Vector3.Zero;
+        }
+    }
+
+    /// <summary>Evens out over time how far the grip was moved from where the recorded golfer had it, so that no push shows as a jerk.</summary>
+    private static void Calm(Vector3[] grips, Vector3[] recorded)
+    {
+        var moved = new Vector3[grips.Length];
+        for (var f = 0; f < moved.Length; f++)
+            moved[f] = grips[f] - recorded[f];
+        for (var f = 0; f < moved.Length; f++)
+        {
+            var sum = Vector3.Zero;
+            var weights = 0f;
+            for (var d = -8; d <= 8; d++)
+            {
+                var weight = MathF.Exp(-d * d / (2f * 2f * 2f));
+                sum += moved[Math.Clamp(f + d, 0, moved.Length - 1)] * weight;
+                weights += weight;
+            }
+
+            grips[f] = recorded[f] + (sum / weights);
         }
     }
 
@@ -629,7 +705,12 @@ internal sealed partial class SwingFitter
         if (sk.Has("n_hkata_" + arm.Side))
         {
             var i = sk["n_hkata_" + arm.Side];
-            var twist = TwistAbout(Quaternion.Conjugate(from.Chest) * upper, arm.UpperAxis);
+            var turned = Quaternion.Conjugate(from.Chest) * upper;
+            var twist = TwistAbout(turned, arm.UpperAxis);
+
+            // With the arm pointing the opposite way from rest there is no telling which way it is twisted: no share then.
+            var about = Vector3.Dot(new Vector3(turned.X, turned.Y, turned.Z), arm.UpperAxis);
+            twist *= Math.Clamp((MathF.Sqrt((about * about) + (turned.W * turned.W)) - 0.15f) / 0.35f, 0f, 1f);
             Set(i, upper * Quaternion.CreateFromAxisAngle(arm.UpperAxis, -twist * 0.5f) * sk.WorldRotations[i]);
         }
 

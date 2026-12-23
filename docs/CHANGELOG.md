@@ -2,6 +2,11 @@
 
 Newest first. Older entries describe the plugin as it was then.
 
+- **0.14.1:** golf swing: the arms no longer go through the chest.
+  - The hands stay in front of the body and both arms go around it, for every race. Before, the left upper arm sank into the chest with every club.
+  - The right shoulder drops a little until the hit, then the character straightens up.
+  - Lalafell, and female Roegadyn and Hrothgar, can still touch their chest a little in some shots.
+
 - **0.14.0:** your character can swing a golf club when you hit (Settings → Visuals → *Golf swing*, off by default).
   - Needs Penumbra. The setting shows whether Penumbra is running and can't be switched on without it. Only you see the swing.
   - Putter, driver, iron and wedge each have their own swing. The character stands side-on to the arrow and swings along it, and the ball leaves when the club reaches it.

@@ -158,18 +158,34 @@ internal sealed partial class SwingFitter
         for (var f = 0; f < clip.Frames; f++)
         {
             var frame = f;
-            Body(i => clip.Rotations[i][frame]);
+            Body(i => clip.Rotations[i][frame], Bent(clip, frame));
             grips[f] = Grip(p => clip.Points[p][frame], clip.ArmStretch[f], scale);
         }
 
-        // The body without arms.
+        // The body without arms, twice: the shoulders follow the hands, and the hands keep out of the body.
         var bodies = new BodyPose[clip.Frames];
-        for (var f = 0; f < clip.Frames; f++)
+        var recorded = (Vector3[])grips.Clone();
+        for (var round = 0; round < 2; round++)
+        {
+            for (var f = 0; f < clip.Frames; f++)
+                Pose(f);
+
+            // The hands stay in front of the chest, outside of the body, and where both arms reach.
+            for (var pass = 0; pass < 3; pass++)
+            {
+                KeepInFront(grips, bodies);
+                KeepClear(grips, bodies, clip.Club, down, toeUp);
+                KeepInReach(grips, bodies, clip.Club, down, toeUp);
+                Calm(grips, recorded);
+            }
+        }
+
+        void Pose(int f)
         {
             var frame = f;
             Vector3 Point(int p) => Scaled(clip.Points[p][frame], scale);
 
-            Body(i => clip.Rotations[i][frame]);
+            Body(i => clip.Rotations[i][frame], Bent(clip, frame));
             Head();
             position[hara] = Hips(Point) - sk.Positions[sk.Parents[hara]];
             Leg("l", Point(SwingClip.LeftFoot));
@@ -182,16 +198,9 @@ internal sealed partial class SwingFitter
                 left.ShoulderOf(this, trunk), right.ShoulderOf(this, trunk), trunk);
         }
 
-        // The hands stay outside of it, and where both arms reach.
-        for (var pass = 0; pass < 3; pass++)
-        {
-            KeepClear(grips, bodies);
-            KeepInReach(grips, bodies, clip.Club, down, toeUp);
-        }
-
         // The body rises through a hard shot. Where the arms can't make up for that, the address is taller from the start,
         // so that one club length reaches the ground both times.
-        var rise = MathF.Max(0f, grips[clip.Impact].Y - grips[0].Y - (0.03f * handScale)); // (a little is left: a taller address pushes the elbows into the chest)
+        var rise = MathF.Max(0f, grips[clip.Impact].Y - grips[0].Y);
         for (var f = 0; f < clip.Impact; f++)
         {
             var t = Math.Clamp(f / (clip.Impact * 0.6f), 0f, 1f);
@@ -211,7 +220,11 @@ internal sealed partial class SwingFitter
         // The club turned as far as wrists, elbows and shoulders can follow.
         clubs = ComfortableClub(clip, clubs, grips, bodies, down, toeUp);
         AboveGround(clubs, grips, down, length);
-        KeepInReach(grips, bodies, clubs, down, toeUp);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            KeepInReach(grips, bodies, clubs, down, toeUp);
+            Calm(grips, recorded);
+        }
 
         // The ball lies where the club comes through. At address the club points at it.
         ball = HeadAt(hit) with { Y = ball.Y };
@@ -275,32 +288,41 @@ internal sealed partial class SwingFitter
     // ------------------------------------------------------------------ body
 
     /// <summary>Starts a pose: every recorded body part turned as the golfer's, everything else at rest.</summary>
-    private void Body(Func<int, Quaternion> turn)
+    private void Body(Func<int, Quaternion> turn, float bent)
     {
         Array.Clear(fixedBone);
         for (var i = 0; i < bodyBones.Length; i++)
             Set(bodyBones[i], turn(i) * tPose[bodyBones[i]]);
-        Lean();
+        Lean(bent);
+    }
+
+    /// <summary>1 until the club has met the ball, then the golfer straightens up. After a putt he stays down.</summary>
+    private static float Bent(SwingClip clip, int frame)
+    {
+        if (clip.Putt)
+            return 1f;
+        var t = Math.Clamp((frame - clip.Impact) / 14f, 0f, 1f);
+        return 1f - (t * t * (3f - (2f * t)));
     }
 
     /// <summary>
     /// Bends the back forward a little, so that the arms hang clear of the chest: the recorded golfer is slim. The head
     /// keeps looking where it did.
     /// </summary>
-    private void Lean()
+    private void Lean(float bent)
     {
         var pelvis = fixedRotation[kosi] * Quaternion.Conjugate(sk.WorldRotations[kosi]);
         var side = Vector3.Transform(Vector3.UnitX, pelvis);
         var ahead = Vector3.Transform(Vector3.UnitZ, pelvis);
 
         // The right hand is lower on the club, so the right shoulder is lower too.
-        var drop = MathF.Min(0.4f * hold.Gap / Vector3.Distance(sk.WorldPositions[left.Upper], sk.WorldPositions[right.Upper]), 12f * Degree);
+        var drop = MathF.Min(0.8f * hold.Gap / Vector3.Distance(sk.WorldPositions[left.Upper], sk.WorldPositions[right.Upper]), 20f * Degree);
         var share = 0f;
         foreach (var bone in new[] { "j_sebo_a", "j_sebo_b", "j_sebo_c" })
         {
             share += 1f / 3f;
             if (sk.Has(bone) && fixedBone[sk[bone]])
-                fixedRotation[sk[bone]] = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(ahead, drop * share) * Quaternion.CreateFromAxisAngle(side, ExtraLean * share) * fixedRotation[sk[bone]]);
+                fixedRotation[sk[bone]] = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(ahead, drop * bent * share) * Quaternion.CreateFromAxisAngle(side, ExtraLean * float.Lerp(0.4f, 1f, bent) * share) * fixedRotation[sk[bone]]);
         }
     }
 
