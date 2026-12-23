@@ -21,17 +21,14 @@ internal sealed partial class SwingFitter
     private float gripAngle = GripAngle;
 
     // How far joints go (soft: comfortable, hard: never on purpose). Usual textbook ranges of motion.
-    private static readonly Limit ForearmRoll = new(-72, 72, -85, 85);
+    private static readonly Limit ForearmRoll = new(-50, 50, -78, 78);
     private static readonly Limit WristBend = new(-50, 50, -68, 68);
     private static readonly Limit WristTilt = new(-28, 22, -38, 30); // towards the little finger, towards the thumb
     private static readonly Limit ArmTwist = new(-70, 70, -92, 92);
     private static readonly Limit Elbow = new(0, 120, 0, 142);
 
     /// <summary>How far a shoulder can be brought forward or down to reach.</summary>
-    private const float ShoulderReach = 36f * Degree;
-
-    /// <summary>What a twisted arm costs, per radian squared.</summary>
-    private const float Relaxed = 0.7f;
+    private const float ShoulderReach = 10f * Degree;
 
     private const int RollSteps = 24; // of 15 degrees, all the way round
     private const int MaxRoll = 6; // steps to either side that are tried
@@ -169,31 +166,31 @@ internal sealed partial class SwingFitter
             Palm = HandNormal * outwards;
         }
 
-        /// <summary>The collarbone follows the arm a little, and brings the shoulder nearer when the arm would be too short.</summary>
+        /// <summary>
+        /// The collarbone follows the arm the way it does in the game's own animations (a straight line through some 4000 of
+        /// their poses), and comes a little nearer when the arm would be too short.
+        /// </summary>
         public void Collar(SwingFitter fit, Vector3 wrist)
         {
             fit.Solve();
             var chest = fit.fixedRotation[fit.sk["j_sebo_c"]] * Quaternion.Conjugate(fit.sk.WorldRotations[fit.sk["j_sebo_c"]]);
-            var hanging = Vector3.Transform(Vector3.Normalize(new Vector3(Out * 0.35f, -1f, 0.1f)), chest);
-            var turn = Between(hanging, wrist - fit.place[Upper]);
-            var angle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(turn.W), 0f, 1f));
-            var share = MathF.Min(0.22f, 20f * Degree / MathF.Max(angle, 1e-3f));
-            var collar = Quaternion.Slerp(Quaternion.Identity, turn, share);
+            var d = Vector3.Transform(Vector3.Normalize(wrist - fit.place[Upper]), Quaternion.Conjugate(chest));
+            d.X *= Out;
+            var turn = new Vector3(0, (-2.3f + (4.2f * d.X) - (0.1f * d.Y) - (9.5f * d.Z)) * Out, (15.1f + (6.7f * d.X) + (17.7f * d.Y) + (1.6f * d.Z)) * Out) * Degree;
+            var angle = turn.Length();
+            var collar = chest * (angle < 1e-4f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(turn / angle, angle)) * Quaternion.Conjugate(chest);
             fit.Set(Shoulder, collar * chest * fit.sk.WorldRotations[Shoulder]);
 
-            for (var pass = 0; pass < 2; pass++)
-            {
-                fit.Solve();
-                var bone = fit.place[Upper] - fit.place[Shoulder];
-                var way = wrist - fit.place[Shoulder];
-                var missing = Vector3.Distance(wrist, fit.place[Upper]) - (Limb.Reach * 0.96f);
-                var between = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(bone), Vector3.Normalize(way)), -1f, 1f));
-                if (missing <= 0 || between < 0.05f)
-                    return;
-                var reach = MathF.Min(missing / (bone.Length() * MathF.Sin(between)), ShoulderReach / 2f);
-                collar = Quaternion.Slerp(Quaternion.Identity, Between(bone, way), MathF.Min(1f, reach / between)) * collar;
-                fit.Set(Shoulder, collar * chest * fit.sk.WorldRotations[Shoulder]);
-            }
+            fit.Solve();
+            var bone = fit.place[Upper] - fit.place[Shoulder];
+            var way = wrist - fit.place[Shoulder];
+            var missing = Vector3.Distance(wrist, fit.place[Upper]) - (Limb.Reach * 0.96f);
+            var between = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(bone), Vector3.Normalize(way)), -1f, 1f));
+            if (missing <= 0 || between < 0.05f)
+                return;
+            var reach = MathF.Min(missing / (bone.Length() * MathF.Sin(between)), ShoulderReach);
+            collar = Quaternion.Slerp(Quaternion.Identity, Between(bone, way), MathF.Min(1f, reach / between)) * collar;
+            fit.Set(Shoulder, collar * chest * fit.sk.WorldRotations[Shoulder]);
         }
 
         public ShoulderPose ShoulderOf(SwingFitter fit, Capsule[] trunk)
@@ -238,8 +235,9 @@ internal sealed partial class SwingFitter
 
         // Within the limits, the less twisted the better: twist can sit in the forearm or in the upper arm, half each is best.
         var turned = TwistAbout(shoulder, arm.UpperAxis);
-        var cost = (((roll * roll) + (turned * turned)) * Relaxed) + ForearmRoll.Cost(roll) + WristBend.Cost(Vector3.Dot(rest, arm.Across)) + WristTilt.Cost(Vector3.Dot(rest, arm.HandNormal)) +
-                   ArmTwist.Cost(turned) + Elbow.Cost(bend) + (missing * missing * 4000f);
+        float bent = Vector3.Dot(rest, arm.Across), tilted = Vector3.Dot(rest, arm.HandNormal);
+        var cost = (roll * roll * 2f) + (turned * turned * 1.2f) + (((bent * bent) + (tilted * tilted)) * 9f) + ForearmRoll.Cost(roll) + WristBend.Cost(Vector3.Dot(rest, arm.Across)) + WristTilt.Cost(Vector3.Dot(rest, arm.HandNormal)) +
+                   ArmTwist.Cost(turned) + Elbow.Cost(bend) + (missing * missing * 20000f);
 
         // The upper arm neither goes through the chest nor far behind the back.
         var across = -(direction.X * arm.Out) - 0.72f;
@@ -255,7 +253,7 @@ internal sealed partial class SwingFitter
                 var at = i < 0 ? Vector3.Lerp(elbowAt, from.Position, i * -0.27f) : Vector3.Lerp(elbowAt, hand.Wrist, i / 3f);
                 var deep = part.Radius + from.Thick - part.Distance(at);
                 if (deep > 0)
-                    cost += deep * deep * (i == -2 ? 200000f : i <= 0 ? 400000f : 6000f);
+                    cost += deep * deep * (i == -2 ? 3000f : i <= 0 ? 150000f : 6000f);
             }
         }
 
@@ -478,8 +476,6 @@ internal sealed partial class SwingFitter
     /// <summary>From the middle of the grip to the outside of the hands, compared to a hand's width.</summary>
     private const float HandRoom = 1.15f;
 
-    private const float HeadRoom = 2.4f;
-
     /// <summary>A rounded stick: a body part to stay out of.</summary>
     private readonly record struct Capsule(Vector3 From, Vector3 To, float Radius, bool Head = false)
     {
@@ -496,7 +492,7 @@ internal sealed partial class SwingFitter
     /// <summary>The body of the solved pose, with a little room for clothes: trunk from hips to neck, head, thighs.</summary>
     private Capsule[] Trunk()
     {
-        var clothes = 0.02f * MathF.Min(1f, handScale);
+        var clothes = 0.005f * MathF.Min(1f, handScale);
         var parts = new Capsule[shape.Levels.Length + 3];
         for (var i = 0; i < shape.Levels.Length; i++)
         {
@@ -535,92 +531,88 @@ internal sealed partial class SwingFitter
     }
 
     /// <summary>
-    /// Keeps low hands in front of the chest. Further to the side, the other side's arm would have to go through it. Hands
-    /// above the shoulders are free: there the arm lies across the chest, not in it.
+    /// Finds for each frame where both arms are most at ease with the hands on the club: near where the recorded golfer had
+    /// his, but with this body's arms and chest.
     /// </summary>
-    private void KeepInFront(Vector3[] grips, BodyPose[] bodies)
+    private void Settle(Vector3[] grips, Vector3[] recorded, BodyPose[] bodies, Quaternion[] clubs, Vector3 down, Vector3 toeUp, int hit)
     {
-        var need = new Vector3[grips.Length];
-        for (var f = 0; f < grips.Length; f++)
+        var size = armLength;
+        var frames = grips.Length;
+
+        // The recorded golfer's hands are over his right leg at the ball. Low hands belong in the middle.
+        var home = (Vector3[])recorded.Clone();
+        var middle = ((bodies[0].Left.Position.X + bodies[0].Right.Position.X) / 2f);
+        for (var f = 0; f < frames; f++)
         {
-            Vector3 l = bodies[f].Left.Position, r = bodies[f].Right.Position;
-            var side = Vector3.Normalize(l - r);
-            var from = grips[f] - ((l + r) / 2f);
-            var low = Math.Clamp((-from.Y / left.Limb.Reach / 0.5f) - 0.1f, 0f, 1f);
-            low = low * low * (3f - (2f * low));
-            var off = Vector3.Dot(from, side);
-            var most = 0.5f * left.Limb.Reach;
-            var over = off - Math.Clamp(off, -most, 0.2f * left.Limb.Reach); // the lead arm may lead
-            var level = Vector3.Normalize(side with { Y = 0 });
-            need[f] = level * (-over * low);
+            var raised = Math.Clamp((recorded[f].Y - recorded[0].Y) / (size * 0.9f), 0f, 1f);
+            home[f].X += (middle - recorded[0].X) * (1f - (raised * raised * (3f - (2f * raised))));
         }
-
-        Push(grips, need);
-    }
-
-    /// <summary>Moves the grip out of the body where hands or straight arms would touch it, smoothly over the neighbouring frames.</summary>
-    private void KeepClear(Vector3[] grips, BodyPose[] bodies, Quaternion[] clubs, Vector3 down, Vector3 toeUp)
-    {
-        var need = new Vector3[grips.Length];
-        for (var pass = 0; pass < 2; pass++)
+        for (var f = 0; f < frames; f += 2)
         {
-            Array.Clear(need);
-            for (var f = 0; f < grips.Length; f++)
+            float Cost(Vector3 at)
             {
+                var off = (at - home[f]) / size;
+                var cost = off.LengthSquared() * 20f + (off.X * off.X * 300f) + Best(left, bodies[f].Left, HandOn(left, clubs[f], at, down, toeUp)) + Best(right, bodies[f].Right, HandOn(right, clubs[f], at, down, toeUp));
+                // Through the ball the hands are as high and as far out as at address, so that one club length fits both.
+                var back = (at - grips[0]) / size;
+                cost += f == 0 ? 0 : NearImpact(f - hit) * 400f * ((back.Y * back.Y) + (back.Z * back.Z));
                 foreach (var part in bodies[f].Trunk)
                 {
-                    var away = grips[f] - part.Nearest(grips[f]);
-                    var room = part.Head ? HeadRoom : HandRoom; // near the face the forearms need it too
-                    var deep = part.Radius + (room * left.Width) - away.Length();
-                    if (deep > 0 && away.LengthSquared() > 1e-8f)
-                        need[f] += Vector3.Normalize(away) * deep;
+                    var deep = part.Radius + ((part.Head ? 1.6f : HandRoom) * left.Width) - part.Distance(at);
+                    if (deep > 0)
+                        cost += deep * deep * 20000f;
                 }
 
-                var worst = 0f;
-                var push = Vector3.Zero;
-                Along(left, bodies[f].Left);
-                Along(right, bodies[f].Right);
-                need[f] += push * 0.5f;
+                return cost;
+            }
 
-                // The straight line from shoulder to wrist: if that is clear, there is room for the arm.
-                void Along(ArmBones arm, in ShoulderPose shoulder)
+            // At the ball every place is tried, later the hands go on from where they were.
+            var best = f == 0 ? grips[0] : recorded[f] + (grips[f - 2] - recorded[f - 2]);
+            var least = Cost(best);
+            if (f == 0)
+            {
+                for (var x = -2; x <= 2; x++)
                 {
-                    var line = HandOn(arm, clubs[f], grips[f], down, toeUp).Wrist - shoulder.Position;
-                    var aside = Vector3.Normalize(shoulder.Front - (line * (Vector3.Dot(shoulder.Front, line) / line.LengthSquared())));
-                    foreach (var part in shoulder.Trunk)
+                    for (var y = -3; y <= 2; y++)
                     {
-                        if (part.Head)
-                            continue;
-                        for (var t = 0.35f; t < 0.95f; t += 0.15f)
+                        for (var z = -2; z <= 5; z++)
                         {
-                            var at = shoulder.Position + (line * t);
-                            var deep = part.Radius + shoulder.Thick - part.Distance(at);
-                            if (deep > worst)
-                                (worst, push) = (deep, aside * MathF.Min(deep / t, 0.2f * arm.Limb.Reach));
+                            var at = recorded[0] + (new Vector3(x, y, z) * (0.08f * size));
+                            var cost = Cost(at);
+                            if (cost < least)
+                                (least, best) = (cost, at);
                         }
                     }
                 }
+            }
 
-                // With the hands up behind the head, the arms pass beside the face: they need room as well.
-                var face = Array.Find(bodies[f].Trunk, p => p.Head);
-                ArmRoom(bodies[f].Left.Position);
-                ArmRoom(bodies[f].Right.Position);
-
-                void ArmRoom(Vector3 shoulder)
+            for (var step = 0.12f * size; step > 0.012f * size; step *= 0.5f)
+            {
+                for (var tries = 0; tries < 6; tries++)
                 {
-                    var line = grips[f] - shoulder;
-                    var centre = (face.From + face.To) / 2f;
-                    var t = Math.Clamp(Vector3.Dot(centre - shoulder, line) / line.LengthSquared(), 0.35f, 1f);
-                    var away = shoulder + (line * t) - centre;
-                    var deep = face.Radius + shape.Forearm - away.Length();
-                    if (deep > 0 && away.LengthSquared() > 1e-8f)
-                        need[f] += Vector3.Normalize(away) * (deep / t * 0.7f);
+                    var from = best;
+                    foreach (var way in Ways)
+                    {
+                        var at = from + (way * step);
+                        var cost = Cost(at);
+                        if (cost < least)
+                            (least, best) = (cost, at);
+                    }
+
+                    if (best == from)
+                        break;
                 }
             }
 
-            Push(grips, need);
+            grips[f] = best;
         }
+
+        for (var f = 1; f < frames; f += 2)
+            grips[f] = recorded[f] + (((grips[f - 1] - recorded[f - 1]) + (f + 1 < frames ? grips[f + 1] - recorded[f + 1] : grips[f - 1] - recorded[f - 1])) / 2f);
+        Calm(grips, recorded);
     }
+
+    private static readonly Vector3[] Ways = { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ };
 
     /// <summary>Moves the grip nearer to a shoulder whose hand wouldn't reach the club.</summary>
     private void KeepInReach(Vector3[] grips, BodyPose[] bodies, Quaternion[] clubs, Vector3 down, Vector3 toeUp)
