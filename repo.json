@@ -3,7 +3,7 @@
     "Author": "Lan4077",
     "Name": "XIV Golf",
     "InternalName": "XIVGolf",
-    "AssemblyVersion": "0.14.1.0",
+    "AssemblyVersion": "0.14.2.0",
     "Description": "Turn any zone into a golf course. Create and share courses with your friends. Singleplayer only.",
     "ApplicableVersion": "any",
     "Tags": [
@@ -17,7 +17,7 @@
     "CanUnloadAsync": false,
     "LoadPriority": 0,
     "Punchline": "Golf",
-    "Changelog": "Golf swing: the arms no longer go through the chest.",
+    "Changelog": "Golf swing: a natural golf posture. The character bends at the hips and the arms hang down.",
     "AcceptsFeedback": true,
     "DownloadLinkInstall": "https://github.com/Lan4077/XIVGolf/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/Lan4077/XIVGolf/releases/latest/download/latest.zip",
