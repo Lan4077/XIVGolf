@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.13.2.0</Version>
+    <Version>0.14.0.0</Version>
     <Author>Lan4077</Author>
     <Name>XIV Golf</Name>
     <Punchline>Golf</Punchline>
@@ -15,6 +15,11 @@
     <!-- Plays the .wav sound pack files (e.g. Wii Golf) that sit next to the .dll. -->
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The recorded golf swings (made by tools/swings), read from inside the .dll. -->
+    <EmbeddedResource Include="Swings\swings.json" LogicalName="XIVGolf.Swings.swings.json" />
   </ItemGroup>
 
   <ItemGroup>

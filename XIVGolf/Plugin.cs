@@ -13,6 +13,7 @@ using XIVGolf.Geometry;
 using XIVGolf.Physics;
 using XIVGolf.Rendering;
 using XIVGolf.Surfaces;
+using XIVGolf.Swings;
 using XIVGolf.Windows;
 
 namespace XIVGolf;
@@ -88,6 +89,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Overlay = new Overlay(this);
         MiniMap = new MiniMap(this);
         ModelBall = new ModelBall(this);
+        Swings = new SwingPlayer(this);
         mainWindow = new MainWindow(this);
         settingsWindow = new SettingsWindow(this);
         shotWindow = new ShotWindow(this);
@@ -137,6 +139,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // One failing part must not keep the others (e.g. the 3D ball's game object) from being cleaned up.
         TryDispose(Feedback.Dispose, "Disposing feedback");
         TryDispose(ModelBall.Dispose, "Disposing the 3D ball");
+        TryDispose(Swings.Dispose, "Disposing the golf swings");
         TryDispose(statusEntry.Dispose, "Removing the server info bar entry");
 
         windowSystem.RemoveAllWindows();
@@ -178,6 +181,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
     /// <summary>Emotes for golf events.</summary>
     public EmotePlayer Emotes { get; }
+
+    /// <summary>The golf swing your character plays when you hit (optional, through Penumbra).</summary>
+    public SwingPlayer Swings { get; }
 
     /// <summary>On-screen announcements and sounds (this client only).</summary>
     public FeedbackController Feedback { get; }
@@ -339,6 +345,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return state switch
         {
             BallState.InHole => new AddressInfo(false, false, bearing, dist, "The ball is in the hole."),
+            BallState.Resting when Swings.WaitingForImpact => new AddressInfo(true, false, bearing, dist, "Swinging..."),
             BallState.Rolling or BallState.Flying => new AddressInfo(false, false, bearing, dist, "Wait for the ball to stop."),
             _ when inHazard => new AddressInfo(false, false, bearing, dist, "The ball is lying in a hazard. Place it again or undo to a checkpoint."),
             _ when dist > Configuration.Shot.AddressDistance => new AddressInfo(true, false, bearing, dist, Ui.Inv($"Walk up to the ball ({dist:F1} y away).")),
@@ -348,20 +355,40 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    /// <summary>Hits the ball from the address position with the HUD's launch angle, power and sidespin.</summary>
+    /// <summary>
+    /// Hits the ball from the address position with the HUD's launch angle, power and sidespin. With the golf swing on,
+    /// the shot is taken now and the ball leaves when the club reaches it.
+    /// </summary>
     public bool Shoot(float loftDegrees, float power01, float sideSpin, float backSpin = 0f)
     {
         var a = Address();
         if (!a.CanHit)
             return false;
 
-        var ok = Ball.Hit(a.Bearing, loftDegrees, power01, Configuration.Physics, sideSpin, backSpin);
-        if (!ok)
+        var ball = Ball.Position;
+        var round = Course.Round;
+        var fullPower = loftDegrees < 0.5f ? Math.Clamp(Configuration.Shot.PutterPowerScale, 0.05f, 1f) : 1f;
+        if (Swings.TryStart(loftDegrees, power01 / fullPower, ball, HitAfterSwing))
+            return true;
+        return Launch(a.Bearing, loftDegrees, power01, sideSpin, backSpin, swung: false);
+
+        void HitAfterSwing()
+        {
+            // The ball was picked up, dropped elsewhere or the hole restarted during the swing: an air shot, not counted.
+            if (Ball.State == BallState.Resting && Ball.Territory == ClientState.TerritoryType && ReferenceEquals(Course.Round, round) &&
+                Vector3.DistanceSquared(Ball.Position, ball) < 1e-4f)
+                Launch(a.Bearing, loftDegrees, power01, sideSpin, backSpin, swung: true);
+        }
+    }
+
+    private bool Launch(float bearing, float loftDegrees, float power01, float sideSpin, float backSpin, bool swung)
+    {
+        if (!Ball.Hit(bearing, loftDegrees, power01, Configuration.Physics, sideSpin, backSpin))
             return false;
 
-        Configuration.AimBearing = MathF.Round(a.Bearing);
-        AfterHit(power01);
-        Log.Information($"Shot: bearing {a.Bearing:F0}, loft {loftDegrees:F0}, power {power01 * 100:F1}%, side {sideSpin * 100:F0}%, back {backSpin * 100:F0}%");
+        Configuration.AimBearing = MathF.Round(bearing);
+        AfterHit(power01, swung);
+        Log.Information($"Shot: bearing {bearing:F0}, loft {loftDegrees:F0}, power {power01 * 100:F1}%, side {sideSpin * 100:F0}%, back {backSpin * 100:F0}%");
         return true;
     }
 
@@ -420,12 +447,13 @@ public sealed partial class Plugin : IDalamudPlugin
         return ok;
     }
 
-    /// <summary>Scoring, emote and sound for a successful hit.</summary>
-    private void AfterHit(float power01)
+    /// <summary>Scoring, emote and sound for a successful hit. A golf swing takes the place of the hit's emote.</summary>
+    private void AfterHit(float power01, bool swung = false)
     {
         Course.InvalidateDropCheck();
         Course.OnHit();
-        Emotes.OnHit();
+        if (!swung)
+            Emotes.OnHit();
         Feedback.OnHit(power01, Ball.Shot);
     }
 
@@ -484,6 +512,8 @@ public sealed partial class Plugin : IDalamudPlugin
             }
         }
 
+        // Before the physics, so a ball hit by the club flies from this frame on.
+        Swings.Update();
         StepPhysics(framework);
 
         // After the physics, so the 3D model shows this frame's ball position.
@@ -689,12 +719,14 @@ public sealed partial class Plugin : IDalamudPlugin
     private void OnLogout(int type, int code)
     {
         PickMode = false;
+        Swings.Drop();
         ModelBall.Destroy();
     }
 
     private void OnTerritoryChanged(uint territory)
     {
         PickMode = false;
+        Swings.Drop(); // the shot isn't taken: the ball is gone too
         Course.OnTerritoryChanged();
         ModelBall.OnTerritoryChanged();
         Emotes.Cancel(); // a queued emote would only fail (and complain in chat) in the new zone

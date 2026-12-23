@@ -2,6 +2,17 @@
 
 Newest first. Older entries describe the plugin as it was then.
 
+- **0.14.0:** your character can swing a golf club when you hit (Settings → Visuals → *Golf swing*, off by default).
+  - Needs Penumbra. The setting shows whether Penumbra is running and can't be switched on without it. Only you see the swing.
+  - Putter, driver, iron and wedge each have their own swing. The character stands side-on to the arrow and swings along it, and the ball leaves when the club reaches it.
+  - The swing follows the power of the shot in ten steps: the club comes through in proportion to the speed the ball gets. A softer shot is a shorter swing.
+  - It is fitted to your character's race and size: hands sit one below the other on the grip, the arms go around the body however wide it is, and every joint stays close to what a person can do.
+  - Tails (Miqo'te, Au Ra, Hrothgar) balance the swing and settle after it. Miqo'te ears prick up at the ball, fold back at the hit and follow it.
+  - The club is a 3D model and a real object of the game's world: the game lights it, and walls, people, hair and armour hide it. Penumbra gives the game the models under made-up names; no file of the game or of another mod is replaced.
+  - If the game ever closes during the club's first try, the plugin draws the club over the picture instead. Switch *Golf swing* off and on to try again.
+  - Moving, a loading screen, combat, an emote, a glamour change or Penumbra closing ends the swing. The shot still counts, except on a zone change or logout.
+  - The swing takes the place of the emote for hitting the ball.
+
 - **0.13.2:** editor: checkpoints have no "at the ball" button either. The source is public, under the MIT License. On-screen messages no longer show your Windows user folder.
 
 - **0.13.1:**

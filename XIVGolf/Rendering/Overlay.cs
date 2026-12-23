@@ -15,6 +15,7 @@ namespace XIVGolf.Rendering;
 /// <item>Overlay.Course.cs: cups and flags, checkpoints, the no-drop ring;</item>
 /// <item>Overlay.Tee.cs: the teeing ground and the tee peg;</item>
 /// <item>Overlay.AimGuide.cs: the aim ring and launch arrow round a resting ball;</item>
+/// <item>Overlay.Club.cs: the club in your character's hands during a golf swing;</item>
 /// <item>Overlay.Ground.cs: the per-frame raycast budget, contact shadows, the own-body fade;</item>
 /// <item>Overlay.Primitives.cs: 3D lines, rings and loops, labels and plates, small maths;</item>
 /// <item>Overlay.Picking.cs and Overlay.Inspector.cs: placing with the mouse, debug tools.</item>
@@ -145,6 +146,8 @@ public sealed partial class Overlay
                 (!fb.BallArrowOnlyInRound || plugin.Course.Round is { Finished: false }))
                 DrawBallArrow(dl, snap.Position, snap.State is BallState.Flying or BallState.Rolling, playerPos);
         }
+
+        DrawClub(dl, camera);
 
         // Arrow to the pin of the hole in play (game or test) when it's off-screen.
         if (Config.Feedback.ShowPinArrow && plugin.Course.Round is { Finished: false } && plugin.Course.LiveHole?.Cup is { } pin)

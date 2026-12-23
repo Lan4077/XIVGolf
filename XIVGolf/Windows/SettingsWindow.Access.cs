@@ -113,6 +113,11 @@ public sealed partial class SettingsWindow
         Config.ShowWindStreaks = d.ShowWindStreaks;
         Config.WindStreakDensity = d.WindStreakDensity;
         Config.ShowGreenGrid = d.ShowGreenGrid;
+        if (Config.GolfSwings != d.GolfSwings)
+        {
+            Config.GolfSwings = d.GolfSwings;
+            plugin.Swings.OnSettingChanged();
+        }
 
         var f = Config.Feedback;
         var df = new FeedbackSettings();

@@ -21,6 +21,8 @@ XIV Golf is a [Dalamud](https://github.com/goatcorp/Dalamud) plugin. The ball fl
 3. Choose a club (Putter, Driver, Iron, Wedge) and set the spin on the ball if you want some.
 4. Hold the button for power and let go to hit.
 
+Want your character to swing a club? Install [Penumbra](https://github.com/xivdev/Penumbra) and switch on **Golf swing** in Settings → **Visuals**.
+
 | Command | What it does |
 |---|---|
 | `/golf` | Opens the main window |
@@ -63,6 +65,7 @@ No, with one exception you have to turn on. The ball, the course, the sounds and
 
 - The minimap markers are ported from [MiniMappingway](https://github.com/jaycewhite/MiniMappingway) by jaycewhite (MIT). See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
 - [Brio](https://github.com/Etheirys/Brio) was the reference for how client-side objects are set up (the 3D ball models).
+- The golf swings come from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), created with funding from NSF EIA-0196217. [XAT](https://github.com/Etheirys/XAT), [VFXEditor](https://github.com/0ceal0t/Dalamud-VFXEditor) and [Physis](https://github.com/redstrate/Physis) were the references for the animation file format.
 - Sound playback uses [NAudio](https://github.com/naudio/NAudio) (MIT).
 
 FINAL FANTASY XIV © SQUARE ENIX CO., LTD. This is an unofficial fan project, not affiliated with Square Enix.

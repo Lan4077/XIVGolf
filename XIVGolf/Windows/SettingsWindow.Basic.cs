@@ -54,6 +54,8 @@ public sealed partial class SettingsWindow
     {
         DrawBallSettings();
         ImGui.Spacing();
+        DrawSwingSettings();
+        ImGui.Spacing();
         DrawWindDisplaySettings();
         ImGui.Spacing();
         DrawArrowSettings();
@@ -187,6 +189,25 @@ public sealed partial class SettingsWindow
         }
 
         DrawBallTextureSettings();
+    }
+
+    /// <summary>The golf swing: only switchable while Penumbra is running; the note says how things stand.</summary>
+    private void DrawSwingSettings()
+    {
+        Ui.Section("Character");
+        var on = Config.GolfSwings;
+        Label("Golf swing");
+        using (ImRaii.Disabled(!plugin.Swings.PenumbraReady))
+        {
+            if (ImGui.Checkbox("##golfSwings", ref on))
+            {
+                Config.GolfSwings = on;
+                Config.Save();
+                plugin.Swings.OnSettingChanged();
+            }
+        }
+
+        InlineNote(plugin.Swings.Status);
     }
 
     private void DrawWindDisplaySettings()

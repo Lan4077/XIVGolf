@@ -87,9 +87,6 @@ public sealed partial class Overlay
     /// <summary>0..1 fade of the arrow and notch (in while the ball can be hit).</summary>
     private float aimFade;
 
-    /// <summary>0..1 fade of the "on line" gold.</summary>
-    private float onLineFade;
-
     /// <summary>Where the idle highlight flowing along the arrow is, 0..1.</summary>
     private float arcFlow;
 
@@ -152,13 +149,6 @@ public sealed partial class Overlay
     private int notchLabelKey = int.MinValue;
 
     /// <param name="camera">Null when unknown (see <see cref="DrawFrame"/>).</param>
-    /// <summary>The aim was on line last frame, and when it last went off line (for the on-line tick).</summary>
-    private bool aimWasOnLine;
-    private float aimOffLineAt = float.MinValue;
-
-    /// <summary>Off line for less than this and back on: no second tick (s).</summary>
-    private const float OnLineTickRearm = 0.6f;
-
     private void DrawAimGuide(ImDrawListPtr dl, Vector3 ballPos, Vector3 normal, Vector3? camera)
     {
         // Aim comes from where the player stands (character → ball).
@@ -192,12 +182,10 @@ public sealed partial class Overlay
         var strength = aimFade * (1f - walk);
 
         // Relation to the pin of the hole in play.
-        var hasPin = false;
         var pinBearing = 0f;
         var rel = 0f;
         if (plugin.Course.LiveHole?.Cup is { } cup && new Vector2(cup.X - ballPos.X, cup.Z - ballPos.Z).LengthSquared() > 0.09f)
         {
-            hasPin = true;
             pinBearing = Ball.BearingOf(cup - ballPos);
             rel = Ui.Wrap180(bearing - pinBearing);
         }

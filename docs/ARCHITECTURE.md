@@ -6,6 +6,7 @@ How XIV Golf is put together, for anyone who wants to read or change the source.
 - [Folders](#folders)
 - [What happens each frame](#what-happens-each-frame)
 - [The life of a shot](#the-life-of-a-shot)
+- [The golf swing](#the-golf-swing)
 - [Ball, hole, game, course](#ball-hole-game-course)
 - [The windows](#the-windows)
 - [What is saved, and where](#what-is-saved-and-where)
@@ -47,7 +48,8 @@ flowchart TD
 | `Rendering/` | Everything drawn in the 3D world and on the minimap | Reads the camera |
 | `Feedback/` | On-screen texts and sounds | Calls the game's sound functions |
 | `Emotes/` | Emotes when you hit, hole out or land in water | Calls the game's emote functions |
-| `tools/` | A Python copy of the physics for trying numbers offline | No |
+| `Swings/` | The optional golf swing on your character, through Penumbra | Yes, plays an animation and moves the drawn character |
+| `tools/` | A Python copy of the physics for trying numbers offline, and the script that builds the golf swings | No |
 
 ## What happens each frame
 
@@ -57,8 +59,9 @@ Dalamud calls the plugin twice per frame.
 
 1. `Course.Update()`: wind, checkpoints, starting the next hole.
 2. `Emotes.Tick()`, `Feedback.Tick()`, the server info bar entry.
-3. `StepPhysics()`: runs `Ball.Step()` as many times as needed. The step is always 1/120 s, whatever the frame rate, so a shot goes the same way at 30 and at 144 fps.
-4. `ModelBall.Update()`: moves the 3D ball model, if one is chosen.
+3. `Swings.Update()`: a golf swing in progress. It hits the ball when the club reaches it.
+4. `StepPhysics()`: runs `Ball.Step()` as many times as needed. The step is always 1/120 s, whatever the frame rate, so a shot goes the same way at 30 and at 144 fps.
+5. `ModelBall.Update()`: moves the 3D ball model, if one is chosen.
 
 **`UiBuilder.Draw` → `Plugin.OnDraw`: drawing.**
 
@@ -93,6 +96,36 @@ sequenceDiagram
 - The **direction** comes from where you stand: `Plugin.Address()` takes the line from your character through the ball. The same method decides whether you may hit, and if not, why.
 - `ShotInput` is only the input logic (what is held, how far the power has swept). It draws nothing. `ShotWindow` draws it.
 - `Ball` raises its events after the step has finished, so a handler never sees a half-changed ball.
+
+With the **golf swing** on, `Plugin.Shoot()` starts the swing instead and `Ball.Hit()` follows when the club reaches the ball, about 1.2 seconds later. Until then `Address()` says "Swinging...", so no second shot can start. If the ball was moved or the hole restarted meanwhile, nothing is hit and nothing is counted.
+
+## The golf swing
+
+```mermaid
+flowchart LR
+    Bin["swings.json<br/>recorded motion"] --> Take["SwingTake<br/>10 power levels"]
+    Take --> Fitter["SwingFitter<br/>your skeleton"]
+    Fitter --> Pap["PapWriter<br/>4 .pap files, one per club"]
+    Pap --> Penumbra
+    Slots["SwingSlots<br/>4 NPC animations"] --> Penumbra
+    Penumbra --> Player["SwingPlayer<br/>plays, hits, cleans up"]
+    Fitter -->|this shot's power| Player
+```
+
+- The game only plays animations it knows. So each swing stands in for an animation that only NPCs use, and Penumbra is asked to load our file in its place **during the swing only**, for your character's collection.
+- `SwingFitter` runs once per skeleton, in the background. The files go to the plugin's config folder (`swings`).
+- `SwingPlayer` recognises the running animation by its exact length, so it knows whether our file was really loaded. If not, the ball is hit without a swing after 0.7 seconds; after three failures in a row it stops trying.
+- **Power** (`SwingTake.cs`): the ball's speed is power × a fixed maximum (`FlightModel.Launch`), so the club head's speed is in proportion too. A softer shot is a shorter swing in the same rhythm: the hands follow the recorded path but turn round earlier. Every level of a club has the same length and impact time. The file holds a medium swing; once the game plays it, `SwingPlayer` writes the motion for this shot's level over it in memory.
+- **Tail and ears** (`SwingFitter.Tail.cs`): added to the finished swing, the rest of the body doesn't change. The tail is a chain simulated from the pelvis' motion, kept out of the legs and off the ground; `TailStyle` holds its looks (one for Au Ra, one for the others). Ears follow a fixed plan around the impact, for Miqo'te only: on other races the same bones carry ordinary ears.
+- The place beside the ball is part of the animation (`SwingStance`): once our animation runs, its hip track is rewritten for this shot. The character's real position and facing stay as they are. Changing how the character is *drawn* doesn't work, the game sets that again every frame.
+- **Joint limits** (`SwingFitter.Arms.cs`): the recording has no club, so the hands are put on one. For every frame many ways to roll and lag the club and to point the elbows are rated against human ranges of motion, and the smoothest path through the best ones is used. The numbers are at the top of the file. Within them the least twisted arm wins, and a putt keeps its forearms still.
+- **The body's width** (`SwingBodies.cs`): a skeleton doesn't tell how thick its body is, so the chest, belly, head, forearms and thighs of each race are in a table of measured sizes. The grip's path is pushed out of the body (`KeepClear`) and back to where both arms reach (`KeepInReach`); shoulders come forward to help, and everyone leans over a little more than the recorded golfer (`ExtraLean`). The ball lies where the club really comes through.
+- **Hands** (`SwingFitter.Hands.cs`): fingers close until they touch the grip, and the hands slide apart until they no longer overlap. The upper thumb lies on the grip, under the lower palm.
+- **Safety:** the character is looked up again every frame, and nothing is written to it once its model changed or a loading screen started. Every call to Penumbra may fail.
+- **The club** (`ClubItem.cs`) is a scenery object (`BgObject`), as the Brio plugin spawns them. `ClubModel` builds the four models in code, `ClubFiles` writes them as .mdl and .tex files, laid out like a small piece of furniture whose material they borrow. Penumbra offers them to the game under made-up paths, through its base collection.
+  - The plugin runs before the game moves the character on, so `ClubMotion` works out where the hands will be this frame.
+  - Before loading anything, `ClubFiles.SameFormat` checks that the game still lays out such files the same way. A marker file (`club-item-first-try.txt`) tells whether an earlier try ended with the game closing.
+  - Without the real object the overlay draws the club (`Overlay.Club.cs`, `ClubPainter`), hidden only by your own body.
 
 ## Ball, hole, game, course
 
@@ -171,9 +204,11 @@ The plugin reads the game's memory a lot and changes very little. This is the co
 | Shows the game's own centre-screen text | `Banners` | No |
 | Opens the map with a flag | `MainWindow.Play` | No |
 | Creates the 3D ball model (experimental looks) | `ModelBall` | No, a client-side object, removed on logout and zone change |
+| Plays the golf swing and writes the stance into that animation (off by default) | `SwingPlayer` | No |
+| Asks Penumbra to replace one NPC animation during a swing | `PenumbraLink` | No |
 | Keeps collision loaded around a moving ball | `Plugin.KeepCollisionLoadedAroundBall` | No, one client-side field, put back afterwards |
 
-It never moves your character, sends packets itself or hooks game functions.
+It never changes your real position, sends packets itself or hooks game functions.
 
 The last row exists because the game loads collision only about 120 yalms around the camera, and a long shot would fall through the world. The plugin only ever enlarges that area. If anything else changes the value, it lets go at once. The comment above the method has the exact rules.
 
@@ -199,6 +234,7 @@ The last row exists because the game loads collision only about 120 yalms around
 | Change a club | `ShotWindow.Angle.cs` (`LoftButtons`), letters in `ShotWindow.Badge.cs` |
 | Change a penalty or a rule | `CourseSettings` in `CourseData.cs`, applied in `CourseManager.cs` |
 | Add something to a hole | `HoleData` in `CourseData.cs`, `HoleFile` + `ToFile` + `FromFile` in `CourseFile.cs`, a control in `MainWindow.Editor.cs`, drawing in `Overlay.Course.cs` |
+| Change a swing or its timing | `tools/swings/make_swings.py` (`CLIPS`), then rebuild `swings.json` |
 | Add a ball picture | `BallSkins` in `Configuration.cs`, and the file in `Assets/` |
 | Add a setting | `Configuration.cs`, and a row in `SettingsWindow.Basic.cs` |
 | Change which sound plays when | `SoundPlayer.cs` |
@@ -310,11 +346,13 @@ To use your own, create the folder with files named like this:
 | `Overlay.Arcade.cs` | Slope grid on the green, the intro of a hole |
 | `Overlay.Picking.cs` | Placing things with the mouse |
 | `Overlay.Inspector.cs` | Debug: the surface under the mouse |
+| `Overlay.Club.cs` | The club during a golf swing |
 | `Overlay.Ground.cs` | Raycast budget, shadows |
 | `Overlay.Primitives.cs` | 3D lines, rings, labels |
 | `Projector.cs` | World position → screen position |
 | `MiniMap.cs` | Markers on the minimap |
 | `ModelBall.cs` | The 3D ball models (experimental) |
+| `ClubModel.cs`, `ClubPainter.cs` | The golf clubs: 3D models, and their light and draw order |
 | `WindStreaks.cs` | The white wind strands |
 | `NativeInput.cs` | Mouse clicks on the world, which ImGui does not see |
 
@@ -328,6 +366,25 @@ To use your own, create the folder with files named like this:
 | `SoundPlayer.cs` | The game's sounds, and the sound pack |
 | `CustomSoundPlayer.cs` | Plays `.wav` files |
 | `BuiltInSounds.cs` | Small sounds made in code |
+
+**`Swings/`**
+
+| File | Does |
+|---|---|
+| `SwingPlayer.cs` | Starts, follows and ends a swing; makes the files for your character |
+| `PenumbraLink.cs` | Every call to Penumbra |
+| `SwingSlots.cs` | Picks the NPC animations the swings stand in for |
+| `SwingTake.cs` | Makes the swing for each power from the recorded full one |
+| `SwingFitter.cs` | Fits a recorded swing to a skeleton: body, legs, head |
+| `SwingFitter.Arms.cs` | Arms and club, within joint limits |
+| `SwingFitter.Hands.cs` | Hands closing around the club |
+| `SwingFitter.Tail.cs` | Tail and Miqo'te ears |
+| `SwingBodies.cs` | How thick the body of each race is |
+| `SwingStance.cs` | Where the golfer stands for a shot |
+| `ClubItem.cs`, `ClubMotion.cs` | The club in the game's world, and where it has to be |
+| `ClubFiles.cs` | Writes the club models in the game's file formats |
+| `PapWriter.cs` | Writes the game's animation file format |
+| `SwingClips.cs`, `swings.json` | The recorded swings |
 
 **`Emotes/`**
 

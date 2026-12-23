@@ -72,6 +72,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Shows the developer tabs in Settings and the debug overlays (coordinates, ball info label...).</summary>
     public bool DebugMode { get; set; } = false;
 
+    /// <summary>Your character plays a golf swing when you hit (needs Penumbra; only you see it). Off until switched on.</summary>
+    public bool GolfSwings { get; set; } = false;
+
     // Display
     /// <summary>Which ball: "white" (drawn), "sphene", "wuk_lamat", "visna" (sprites next to the .dll) or "custom" (<see cref="BallTexturePath"/>).</summary>
     public string BallSkin { get; set; } = BallSkins.White;
